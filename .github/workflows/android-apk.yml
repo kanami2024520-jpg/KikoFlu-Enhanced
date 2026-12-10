@@ -31,11 +31,17 @@ jobs:
         run: flutter pub get
 
       - name: Build Android APK
-        run: flutter build apk --release
+        run: |
+          set -euo pipefail
+          flutter build apk --release
+          version="$(sed -n 's/^version: //p' pubspec.yaml | tr '+' '-')"
+          mkdir -p dist
+          cp build/app/outputs/flutter-apk/app-release.apk \
+            "dist/KikoFlu-Enhanced-${version}.apk"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: KikoFlu-Enhanced-android-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          name: KikoFlu-Enhanced-android
+          path: dist/*.apk
           if-no-files-found: error

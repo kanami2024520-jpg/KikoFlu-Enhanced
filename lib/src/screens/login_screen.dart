@@ -4,9 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers/auth_provider.dart';
 import '../providers/proxy_provider.dart';
-import '../services/kikoeru_api_service.dart';
 import '../services/lan_discovery_service.dart';
-import '../utils/server_utils.dart';
 import '../utils/snackbar_util.dart';
 import '../utils/l10n_extensions.dart';
 import '../../l10n/app_localizations.dart';
@@ -84,8 +82,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     super.initState();
     _initializeHostOptions();
 
-    final defaultHost = _normalizedHostString(KikoeruApiService.remoteHost);
-    _hostValue = defaultHost;
+    _hostValue = '';
     _proxyController.text = ref.read(proxySettingsProvider).address;
     _proxyFocusNode.addListener(_handleProxyFocusChanged);
   }
@@ -266,31 +263,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   void _initializeHostOptions() {
-    final options = <String>[];
-
-    void addOption(String host) {
-      final normalized = _normalizedHostString(host);
-      if (normalized.isEmpty) {
-        return;
-      }
-      if (!options.contains(normalized)) {
-        options.add(normalized);
-      }
-    }
-
-    const preferredHosts = ServerUtils.preferredHosts;
-
-    for (final host in preferredHosts) {
-      addOption(host);
-    }
-
-    final defaultHost = _normalizedHostString(KikoeruApiService.remoteHost);
-    if (defaultHost.isNotEmpty) {
-      options.remove(defaultHost);
-      options.insert(0, defaultHost);
-    }
-
-    _hostOptions = options;
+    // Intentionally no built-in server suggestions: users either scan the LAN
+    // or type their own server address.
+    _hostOptions = const [];
   }
 
   Future<void> _showAdvancedSettings() async {
@@ -456,6 +431,22 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
+        TextButton.icon(
+          style: TextButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            minimumSize: const Size(0, 36),
+          ),
+          onPressed: _isScanningLan ? null : _scanLanServers,
+          icon: _isScanningLan
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.radar),
+          label: const Text('扫描'),
+        ),
+        const SizedBox(width: 8),
         TextButton.icon(
           style: TextButton.styleFrom(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -923,17 +914,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 decoration: InputDecoration(
                   labelText: S.of(context).serverAddress,
                   prefixIcon: const Icon(Icons.dns),
-                  suffixIcon: IconButton(
-                    tooltip: '扫描局域网',
-                    onPressed: _isScanningLan ? null : _scanLanServers,
-                    icon: _isScanningLan
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.radar),
-                  ),
                   border: const OutlineInputBorder(),
                 ),
                 keyboardType: TextInputType.url,
