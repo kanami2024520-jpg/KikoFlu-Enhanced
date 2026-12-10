@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/auth_provider.dart';
 import '../providers/proxy_provider.dart';
 import '../services/kikoeru_api_service.dart';
+import '../services/lan_discovery_service.dart';
 import '../utils/server_utils.dart';
 import '../utils/snackbar_util.dart';
 import '../utils/l10n_extensions.dart';
@@ -74,6 +75,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   String? _proxyErrorText;
   late final List<String> _hostOptions;
   String _hostValue = '';
+  TextEditingController? _hostInputController;
+  bool _isScanningLan = false;
   final Map<String, _LatencyResult> _latencyResults = {};
 
   @override
@@ -486,6 +489,59 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     );
   }
 
+  Future<void> _scanLanServers() async {
+    if (_isScanningLan) return;
+
+    setState(() => _isScanningLan = true);
+    var servers = <DiscoveredKikoeruServer>[];
+    try {
+      servers = await const LanDiscoveryService().scan();
+    } finally {
+      if (mounted) {
+        setState(() => _isScanningLan = false);
+      }
+    }
+
+    if (!mounted) return;
+    if (servers.isEmpty) {
+      SnackBarUtil.showError(context, '未发现局域网服务器');
+      return;
+    }
+
+    final selected = await showModalBottomSheet<DiscoveredKikoeruServer>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            const ListTile(title: Text('局域网服务器'), dense: true),
+            for (final server in servers)
+              ListTile(
+                leading: const Icon(Icons.dns_outlined),
+                title: Text(server.name),
+                subtitle: Text(server.displayAddress),
+                onTap: () => Navigator.of(context).pop(server),
+              ),
+          ],
+        ),
+      ),
+    );
+
+    if (selected == null || !mounted) return;
+
+    // The login screen normalizes non-localhost hosts to https, so keep the
+    // scheme here (LAN Kikoeru servers are normally plain HTTP).
+    final address = selected.serverAddress;
+    setState(() {
+      _hostValue = address;
+      _hostInputController?.text = address;
+      _hostInputController?.selection =
+          TextSelection.collapsed(offset: address.length);
+    });
+    await _testLatencyForHost(address, _serverCookieController.text.trim());
+  }
+
   Future<void> _testLatencyForHost(String host, [String? serverCookie]) async {
     final normalized = _normalizedHostString(host);
     if (normalized.isEmpty) {
@@ -860,12 +916,24 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         },
         fieldViewBuilder:
             (context, textEditingController, focusNode, onFieldSubmitted) {
+              _hostInputController = textEditingController;
               return TextFormField(
                 controller: textEditingController,
                 focusNode: focusNode,
                 decoration: InputDecoration(
                   labelText: S.of(context).serverAddress,
                   prefixIcon: const Icon(Icons.dns),
+                  suffixIcon: IconButton(
+                    tooltip: '扫描局域网',
+                    onPressed: _isScanningLan ? null : _scanLanServers,
+                    icon: _isScanningLan
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.radar),
+                  ),
                   border: const OutlineInputBorder(),
                 ),
                 keyboardType: TextInputType.url,

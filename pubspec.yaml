@@ -27,6 +27,7 @@ dependencies:
   # Network & API
   dio: ^5.4.0
   connectivity_plus: ^5.0.2
+  nsd: ^5.0.1
   http: ^1.6.0
   translator: ^1.0.0
   

@@ -77,5 +77,13 @@
 	<string>需要访问相册权限以保存图片</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>需要访问相册权限以保存图片</string>
+
+	<!-- Local network discovery (mDNS) -->
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_kikoeru._tcp</string>
+	</array>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>用于发现局域网内的 Kikoeru 服务器</string>
 </dict>
 </plist>
