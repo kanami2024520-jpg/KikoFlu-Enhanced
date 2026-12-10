@@ -165,6 +165,9 @@ class LanDiscoveryBridge(
         if (port <= 0) return
 
         for (address in info.inet4Addresses) {
+            // Avahi also publishes 127.0.0.1 on loopback. Never offer that to
+            // the phone: it would point back at the phone itself.
+            if (address.isLoopbackAddress || address.isLinkLocalAddress) continue
             val ip = address.hostAddress ?: continue
             val key = "${info.name}|$ip|$port"
             val isNew = synchronized(seen) { seen.add(key) }

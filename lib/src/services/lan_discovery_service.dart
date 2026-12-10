@@ -79,7 +79,12 @@ class LanDiscoveryService {
             final host = args['host']?.toString().trim();
             final name = args['name']?.toString().trim();
             final port = (args['port'] as num?)?.toInt();
-            if (host != null && host.isNotEmpty && port != null && port > 0) {
+            if (host != null &&
+                host.isNotEmpty &&
+                !host.startsWith('127.') &&
+                !host.startsWith('169.254.') &&
+                port != null &&
+                port > 0) {
               results.putIfAbsent(
                 '$host:$port',
                 () => DiscoveredKikoeruServer(
