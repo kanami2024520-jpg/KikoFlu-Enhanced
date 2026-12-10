@@ -85,4 +85,7 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer-dash:$media3Version")
     implementation("androidx.media3:media3-exoplayer-hls:$media3Version")
     implementation("androidx.media3:media3-exoplayer-smoothstreaming:$media3Version")
+
+    // LAN discovery (mDNS/DNS-SD) for Kikoeru servers on the local network.
+    implementation("org.jmdns:jmdns:3.6.3")
 }

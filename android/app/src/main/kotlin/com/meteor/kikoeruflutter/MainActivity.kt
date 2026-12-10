@@ -17,6 +17,7 @@ class MainActivity : AudioServiceActivity() {
     private var floatingLyricPlugin: FloatingLyricPlugin? = null
     private var audioHapticsBridge: AudioHapticsBridge? = null
     private var subtitleDirectoryPicker: SubtitleDirectoryPicker? = null
+    private var lanDiscoveryBridge: LanDiscoveryBridge? = null
     private val screenAwakeChannelName = "com.meteor.kikoeruflutter/screen_awake"
     private val systemProxyChannelName = "com.meteor.kikoeruflutter/system_proxy"
 
@@ -37,6 +38,10 @@ class MainActivity : AudioServiceActivity() {
         )
         subtitleDirectoryPicker = SubtitleDirectoryPicker(
             activity = this,
+            messenger = flutterEngine.dartExecutor.binaryMessenger
+        )
+        lanDiscoveryBridge = LanDiscoveryBridge(
+            context = this,
             messenger = flutterEngine.dartExecutor.binaryMessenger
         )
 
@@ -153,6 +158,8 @@ class MainActivity : AudioServiceActivity() {
         audioHapticsBridge = null
         subtitleDirectoryPicker?.dispose()
         subtitleDirectoryPicker = null
+        lanDiscoveryBridge?.dispose()
+        lanDiscoveryBridge = null
         super.onDestroy()
     }
 }
