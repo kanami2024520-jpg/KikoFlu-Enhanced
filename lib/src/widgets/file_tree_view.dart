@@ -33,9 +33,7 @@ class FileTreeEntry {
     required this.originalTitle,
     required this.displayTitle,
     required this.isFolder,
-    required this.isExpanded,
     required this.children,
-    required this.level,
   });
 
   final dynamic item;
@@ -44,18 +42,21 @@ class FileTreeEntry {
   final String originalTitle;
   final String displayTitle;
   final bool isFolder;
-  final bool isExpanded;
   final List<dynamic>? children;
-  final int level;
 }
 
+/// Yazi-style single-folder browser: shows only the children of [currentPath]
+/// and a clickable breadcrumb above the list.
 class FileTreeView extends StatelessWidget {
   const FileTreeView({
     super.key,
     required this.items,
-    required this.expandedFolders,
-    required this.onToggleFolder,
+    required this.currentPath,
+    required this.onOpenFolder,
+    required this.onNavigatePath,
+    required this.onNavigateUp,
     required this.onFileTap,
+    this.rootLabel = '',
     this.displayNameFor,
     this.metadataBuilder,
     this.badgesBuilder,
@@ -67,9 +68,12 @@ class FileTreeView extends StatelessWidget {
   });
 
   final List<dynamic> items;
-  final Set<String> expandedFolders;
-  final ValueChanged<String> onToggleFolder;
+  final String currentPath;
+  final ValueChanged<String> onOpenFolder;
+  final ValueChanged<String> onNavigatePath;
+  final VoidCallback onNavigateUp;
   final FileTreeItemTap onFileTap;
+  final String rootLabel;
   final FileTreeDisplayNameBuilder? displayNameFor;
   final FileTreeMetadataBuilder? metadataBuilder;
   final FileTreeBadgesBuilder? badgesBuilder;
@@ -81,19 +85,114 @@ class FileTreeView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final currentItems = FileTreeUtils.folderPathExists(items, currentPath)
+        ? FileTreeUtils.findFolderChildren(items, currentPath)
+        : items;
     return Column(
-      children: _buildEntries(context, items, '', level: 0),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildBreadcrumb(context),
+        if (currentItems.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 32),
+            child: Center(
+              child: Text(
+                Localizations.localeOf(context).languageCode == 'zh'
+                    ? '此文件夹为空'
+                    : 'This folder is empty',
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+              ),
+            ),
+          )
+        else
+          ..._buildEntries(context, currentItems, currentPath),
+      ],
+    );
+  }
+
+  Widget _buildBreadcrumb(BuildContext context) {
+    final segments = currentPath.isEmpty ? const <String>[] : currentPath.split('/');
+    final rootText = rootLabel.isNotEmpty
+        ? rootLabel
+        : S.of(context).resourceFiles;
+    final crumbs = <Widget>[];
+    crumbs.add(_crumb(context, rootText, '', isCurrent: segments.isEmpty));
+    for (var i = 0; i < segments.length; i++) {
+      final segment = segments[i];
+      final path = segments.sublist(0, i + 1).join('/');
+      crumbs.add(Icon(
+        Icons.chevron_right,
+        size: 16,
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+      ));
+      crumbs.add(_crumb(
+        context,
+        displayNameFor?.call(segment) ?? segment,
+        path,
+        isCurrent: i == segments.length - 1,
+      ));
+    }
+    return Container(
+      margin: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        children: [
+          if (currentPath.isNotEmpty)
+            IconButton(
+              tooltip: Localizations.localeOf(context).languageCode == 'zh'
+                  ? '返回上一级'
+                  : 'Up one folder',
+              icon: const Icon(Icons.arrow_back, size: 18),
+              visualDensity: VisualDensity.compact,
+              onPressed: onNavigateUp,
+            ),
+          Expanded(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(children: crumbs),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _crumb(
+    BuildContext context,
+    String label,
+    String path, {
+    required bool isCurrent,
+  }) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return InkWell(
+      borderRadius: BorderRadius.circular(6),
+      onTap: () => onNavigatePath(path),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: isCurrent ? FontWeight.w600 : FontWeight.w400,
+            color: isCurrent ? colorScheme.onSurface : colorScheme.primary,
+          ),
+        ),
+      ),
     );
   }
 
   List<Widget> _buildEntries(
     BuildContext context,
     List<dynamic> currentItems,
-    String parentPath, {
-    required int level,
-  }) {
+    String parentPath,
+  ) {
     final widgets = <Widget>[];
-
     for (final item in currentItems) {
       final originalTitle = FileTreeUtils.titleOf(
         item,
@@ -107,9 +206,7 @@ class FileTreeView extends StatelessWidget {
         originalTitle: originalTitle,
         displayTitle: displayNameFor?.call(originalTitle) ?? originalTitle,
         isFolder: FileTreeUtils.isFolder(item),
-        isExpanded: expandedFolders.contains(itemPath),
         children: FileTreeUtils.childrenOf(item),
-        level: level,
       );
 
       widgets.add(_FileTreeRow(
@@ -122,24 +219,10 @@ class FileTreeView extends StatelessWidget {
         fadeDownloadedItems: fadeDownloadedItems,
         hasLibrarySubtitle:
             audioWithLibrarySubtitles.contains(entry.originalTitle),
-        onToggleFolder: onToggleFolder,
+        onOpenFolder: onOpenFolder,
         onFileTap: onFileTap,
       ));
-
-      final children = entry.children;
-      if (entry.isFolder &&
-          entry.isExpanded &&
-          children != null &&
-          children.isNotEmpty) {
-        widgets.addAll(_buildEntries(
-          context,
-          children,
-          itemPath,
-          level: level + 1,
-        ));
-      }
     }
-
     return widgets;
   }
 
@@ -161,7 +244,7 @@ class _FileTreeRow extends StatelessWidget {
     required this.showDownloadedBadge,
     required this.fadeDownloadedItems,
     required this.hasLibrarySubtitle,
-    required this.onToggleFolder,
+    required this.onOpenFolder,
     required this.onFileTap,
   });
 
@@ -173,7 +256,7 @@ class _FileTreeRow extends StatelessWidget {
   final bool showDownloadedBadge;
   final bool fadeDownloadedItems;
   final bool hasLibrarySubtitle;
-  final ValueChanged<String> onToggleFolder;
+  final ValueChanged<String> onOpenFolder;
   final FileTreeItemTap onFileTap;
 
   @override
@@ -181,7 +264,7 @@ class _FileTreeRow extends StatelessWidget {
     return InkWell(
       onTap: () {
         if (entry.isFolder) {
-          onToggleFolder(entry.itemPath);
+          onOpenFolder(entry.itemPath);
         } else {
           onFileTap(entry.item, entry.displayTitle, entry.parentPath);
         }
@@ -194,23 +277,15 @@ class _FileTreeRow extends StatelessWidget {
         );
       },
       child: Padding(
-        padding: EdgeInsets.only(
-          left: 8.0 + (entry.level * 20.0),
-          right: 8,
-          top: 8,
-          bottom: 8,
-        ),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
         child: Row(
           children: [
-            if (entry.isFolder)
-              Icon(
-                entry.isExpanded
-                    ? Icons.keyboard_arrow_down
-                    : Icons.keyboard_arrow_right,
-                size: 20,
-              )
-            else
-              const SizedBox(width: 20),
+            SizedBox(
+              width: 20,
+              child: entry.isFolder
+                  ? const Icon(Icons.keyboard_arrow_right, size: 20)
+                  : const SizedBox.shrink(),
+            ),
             const SizedBox(width: 8),
             _FileTreeIcon(
               entry: entry,
@@ -237,11 +312,20 @@ class _FileTreeRow extends StatelessWidget {
                 ),
               ),
             ),
-            if (badges != null) ...[
+            if (!entry.isFolder && badges != null) ...[
               badges!,
               const SizedBox(width: 8),
             ],
-            trailing ?? _FolderCount(entry: entry),
+            if (entry.isFolder) ...[
+              _FolderCount(entry: entry),
+              const SizedBox(width: 4),
+              Icon(
+                Icons.chevron_right,
+                size: 18,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ] else
+              trailing ?? const SizedBox.shrink(),
           ],
         ),
       ),

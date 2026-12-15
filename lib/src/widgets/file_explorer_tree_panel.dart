@@ -12,8 +12,10 @@ class FileExplorerTreePanel extends StatelessWidget {
     required this.emptyMessage,
     required this.title,
     required this.items,
-    required this.expandedFolders,
-    required this.onToggleFolder,
+    required this.currentPath,
+    required this.onOpenFolder,
+    required this.onNavigatePath,
+    required this.onNavigateUp,
     required this.onFileTap,
     this.errorMessage,
     this.onRetry,
@@ -27,6 +29,7 @@ class FileExplorerTreePanel extends StatelessWidget {
     this.audioWithLibrarySubtitles = const {},
     this.showDownloadedBadge = false,
     this.fadeDownloadedItems = false,
+    this.rootLabel = '',
   });
 
   final bool isLoading;
@@ -38,8 +41,11 @@ class FileExplorerTreePanel extends StatelessWidget {
   final Widget? trailing;
   final String? progressMessage;
   final List<dynamic> items;
-  final Set<String> expandedFolders;
-  final ValueChanged<String> onToggleFolder;
+  final String currentPath;
+  final ValueChanged<String> onOpenFolder;
+  final ValueChanged<String> onNavigatePath;
+  final VoidCallback onNavigateUp;
+  final String rootLabel;
   final FileTreeItemTap onFileTap;
   final FileTreeDisplayNameBuilder? displayNameFor;
   final FileTreeMetadataBuilder? metadataBuilder;
@@ -70,8 +76,11 @@ class FileExplorerTreePanel extends StatelessWidget {
               FileExplorerProgressBanner(message: progressMessage!),
             FileTreeView(
               items: items,
-              expandedFolders: expandedFolders,
-              onToggleFolder: onToggleFolder,
+              currentPath: currentPath,
+              onOpenFolder: onOpenFolder,
+              onNavigatePath: onNavigatePath,
+              onNavigateUp: onNavigateUp,
+              rootLabel: rootLabel,
               onFileTap: onFileTap,
               displayNameFor: displayNameFor,
               metadataBuilder: metadataBuilder,

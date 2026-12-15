@@ -178,6 +178,24 @@ class FileTreeUtils {
     return currentItems;
   }
 
+  static bool folderPathExists(List<dynamic> rootItems, String targetPath) {
+    if (targetPath.isEmpty) return true;
+    final segments = targetPath.split('/');
+    var currentItems = rootItems;
+    for (final segment in segments) {
+      dynamic matchedFolder;
+      for (final item in currentItems) {
+        if (isFolder(item) && titleOf(item) == segment) {
+          matchedFolder = item;
+          break;
+        }
+      }
+      if (matchedFolder == null) return false;
+      currentItems = childrenOf(matchedFolder) ?? [];
+    }
+    return true;
+  }
+
   static FileTreeFolderStats countImmediateFiles(
     List<dynamic> items, {
     Set<String> audioWithLibrarySubtitles = const {},

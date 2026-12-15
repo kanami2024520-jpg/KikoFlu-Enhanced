@@ -35,14 +35,46 @@ Widget _testApp(Widget child) {
 }
 
 void main() {
-  testWidgets('FileTreeView expands folders and passes file tap context',
+  testWidgets('FileTreeView shows one folder and navigates via callback',
       (tester) async {
     final tree = [
       folderItem('Disc 1', [
         fileItem('track01.mp3', type: 'audio', hash: 'audio-hash'),
       ]),
     ];
-    String? toggledPath;
+    String? openedPath;
+
+    await tester.pumpWidget(
+      _testApp(
+        FileTreeView(
+          items: tree,
+          currentPath: '',
+          rootLabel: 'RJ123456',
+          displayNameFor: (title) => 'translated $title',
+          onOpenFolder: (path) => openedPath = path,
+          onNavigatePath: (_) {},
+          onNavigateUp: () {},
+          onFileTap: (_, __, ___) {},
+        ),
+      ),
+    );
+
+    expect(find.text('translated Disc 1'), findsOneWidget);
+    expect(find.text('translated track01.mp3'), findsNothing);
+    expect(find.text('RJ123456'), findsOneWidget);
+
+    await tester.tap(find.text('translated Disc 1'));
+    expect(openedPath, 'Disc 1');
+  });
+
+  testWidgets('FileTreeView shows breadcrumb and file tap context',
+      (tester) async {
+    final tree = [
+      folderItem('Disc 1', [
+        fileItem('track01.mp3', type: 'audio', hash: 'audio-hash'),
+      ]),
+    ];
+    String? navigatedPath;
     String? tappedTitle;
     String? tappedParent;
 
@@ -50,9 +82,12 @@ void main() {
       _testApp(
         FileTreeView(
           items: tree,
-          expandedFolders: const {},
+          currentPath: 'Disc 1',
+          rootLabel: 'RJ123456',
           displayNameFor: (title) => 'translated $title',
-          onToggleFolder: (path) => toggledPath = path,
+          onOpenFolder: (_) {},
+          onNavigatePath: (path) => navigatedPath = path,
+          onNavigateUp: () {},
           onFileTap: (_, title, parentPath) {
             tappedTitle = title;
             tappedParent = parentPath;
@@ -61,30 +96,16 @@ void main() {
       ),
     );
 
+    expect(find.text('RJ123456'), findsOneWidget);
     expect(find.text('translated Disc 1'), findsOneWidget);
-    expect(find.text('translated track01.mp3'), findsNothing);
-
-    await tester.tap(find.text('translated Disc 1'));
-    expect(toggledPath, 'Disc 1');
-
-    await tester.pumpWidget(
-      _testApp(
-        FileTreeView(
-          items: tree,
-          expandedFolders: const {'Disc 1'},
-          displayNameFor: (title) => 'translated $title',
-          onToggleFolder: (path) => toggledPath = path,
-          onFileTap: (_, title, parentPath) {
-            tappedTitle = title;
-            tappedParent = parentPath;
-          },
-        ),
-      ),
-    );
+    expect(find.text('translated track01.mp3'), findsOneWidget);
 
     await tester.tap(find.text('translated track01.mp3'));
     expect(tappedTitle, 'translated track01.mp3');
     expect(tappedParent, 'Disc 1');
+
+    await tester.tap(find.text('RJ123456'));
+    expect(navigatedPath, '');
   });
 
   testWidgets('FileTreeView renders metadata, trailing actions, and badges',
@@ -97,7 +118,7 @@ void main() {
       _testApp(
         FileTreeView(
           items: tree,
-          expandedFolders: const {},
+          currentPath: '',
           downloadedFiles: const {'audio-hash': true},
           audioWithLibrarySubtitles: const {'track01.mp3'},
           showDownloadedBadge: true,
@@ -108,7 +129,9 @@ void main() {
             icon: const Icon(Icons.play_arrow),
             onPressed: () {},
           ),
-          onToggleFolder: (_) {},
+          onOpenFolder: (_) {},
+          onNavigatePath: (_) {},
+          onNavigateUp: () {},
           onFileTap: (_, __, ___) {},
         ),
       ),

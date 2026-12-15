@@ -63,11 +63,10 @@ class OfflineFileExplorerWidget extends ConsumerStatefulWidget {
 class _OfflineFileExplorerWidgetState
     extends ConsumerState<OfflineFileExplorerWidget> {
   List<dynamic> _localFiles = []; // 仅包含本地存在的文件
-  final Set<String> _expandedFolders = {}; // 记录展开的文件夹路径
+  String _currentPath = '';
   final Set<String> _audioWithLibrarySubtitles = {}; // 存储在字幕库中有匹配字幕的音频文件名
   bool _isLoading = true;
   String? _errorMessage;
-  String? _mainFolderPath; // 主文件夹路径
   late final FileListController _fileListController;
   int _loadGeneration = 0;
   String? _workDirPath;
@@ -180,10 +179,10 @@ class _OfflineFileExplorerWidgetState
       await _checkLibrarySubtitles(generation);
       if (!_isCurrentLoad(generation)) return;
 
-      // 识别主文件夹并自动展开（需要在检查字幕库后执行）
-      _identifyAndExpandMainFolder();
-
       setState(() {
+        if (!FileTreeUtils.folderPathExists(_localFiles, _currentPath)) {
+          _currentPath = '';
+        }
         _isLoading = false;
       });
     } catch (e) {
@@ -216,38 +215,19 @@ class _OfflineFileExplorerWidgetState
     }
   }
 
-  // 识别主文件夹：音频数量最多的目录，如果有多个则选择文本文件最多的
-  void _identifyAndExpandMainFolder() {
-    final formatPreference = ref.read(audioFormatPreferenceProvider);
-    final mainFolder = FileTreeUtils.identifyMainFolder(
-      _localFiles,
-      formatPreference.priority,
-      audioWithLibrarySubtitles: _audioWithLibrarySubtitles,
-    );
-
-    if (mainFolder == null) {
-      _mainFolderPath = null;
-      return;
-    }
-
-    _mainFolderPath = mainFolder.path;
-    _expandedFolders.addAll(mainFolder.expandedPaths);
-    if (mainFolder.path.isNotEmpty) {
-      _log.captureOutput(
-        '[OfflineFileExplorer] 识别到主文件夹 $_mainFolderPath (音频:${mainFolder.audioCount}, 文本:${mainFolder.textCount})',
-      );
-    }
+  void _openFolder(String path) {
+    setState(() => _currentPath = path);
   }
 
-  // 切换文件夹展开/折叠状态
-  void _toggleFolder(String path) {
-    setState(() {
-      if (_expandedFolders.contains(path)) {
-        _expandedFolders.remove(path);
-      } else {
-        _expandedFolders.add(path);
-      }
-    });
+  void _navigateToPath(String path) {
+    setState(() => _currentPath = path);
+  }
+
+  void _navigateUp() {
+    if (_currentPath.isEmpty) return;
+    final segments = _currentPath.split('/');
+    segments.removeLast();
+    setState(() => _currentPath = segments.join('/'));
   }
 
   // 播放音频文件（从本地）
@@ -578,8 +558,11 @@ class _OfflineFileExplorerWidgetState
         },
       ),
       items: _localFiles,
-      expandedFolders: _expandedFolders,
-      onToggleFolder: _toggleFolder,
+      currentPath: _currentPath,
+      rootLabel: widget.work.displayId,
+      onOpenFolder: _openFolder,
+      onNavigatePath: _navigateToPath,
+      onNavigateUp: _navigateUp,
       onFileTap: _handleFileTap,
       displayNameFor: _getDisplayName,
       badgesBuilder: _buildFileBadges,
