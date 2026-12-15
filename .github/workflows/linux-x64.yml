@@ -30,13 +30,19 @@ jobs:
       - name: Get dependencies
         run: flutter pub get
 
+      - name: Resolve version
+        id: version
+        run: |
+          version="$(sed -n 's/^version: //p' pubspec.yaml | tr '+' '-')"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+
       - name: Build Linux Release
         run: flutter build linux --release
 
       - name: Package
         run: |
           set -euo pipefail
-          version="$(sed -n 's/^version: //p' pubspec.yaml | tr '+' '-')"
+          version="${{ steps.version.outputs.version }}"
           mkdir -p dist
           tar -czf "dist/KikoFlu-Enhanced-${version}-linux-x64.tar.gz" \
             -C build/linux/x64/release/bundle .
@@ -45,6 +51,6 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: KikoFlu-Enhanced-linux-x64
+          name: KikoFlu-Enhanced-linux-x64-${{ steps.version.outputs.version }}
           path: dist/*.tar.gz
           if-no-files-found: error
