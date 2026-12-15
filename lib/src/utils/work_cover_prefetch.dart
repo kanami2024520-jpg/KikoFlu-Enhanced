@@ -28,7 +28,7 @@ int calculateWorkCoverCacheWidth({
   final availableWidth =
       viewportWidth - horizontalPadding * 2 - crossAxisSpacing * (columns - 1);
   final logicalWidth = (availableWidth / columns).clamp(80.0, viewportWidth);
-  return (logicalWidth * devicePixelRatio).round().clamp(160, 1024);
+  return (logicalWidth * devicePixelRatio).round().clamp(160, 2048);
 }
 
 int resolveWorkCoverCacheWidth(
@@ -61,7 +61,7 @@ ImageProvider<Object> createWorkCoverImageProvider({
   final provider = CachedNetworkImageProvider(
     work.getCoverImageUrl(host, token: token),
     headers: headers ?? StorageService.serverCookieHeaders,
-    cacheKey: 'work_cover_${work.id}',
+    cacheKey: 'work_cover_v2_${work.id}',
   );
   return ResizeImage.resizeIfNeeded(cacheWidth, null, provider);
 }

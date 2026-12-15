@@ -257,7 +257,7 @@ class _RecommendationCard extends ConsumerWidget {
         borderRadius: BorderRadius.circular(8),
         child: CachedNetworkImage(
           imageUrl: url,
-          cacheKey: 'work_cover_${work.id}',
+          cacheKey: 'work_cover_v2_${work.id}',
           memCacheWidth:
               (120 * MediaQuery.of(context).devicePixelRatio).round(),
           fadeInDuration: const Duration(milliseconds: 120),

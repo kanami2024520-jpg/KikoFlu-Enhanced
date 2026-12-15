@@ -108,7 +108,7 @@ class HistoryWorkCard extends ConsumerWidget {
                         child: CachedNetworkImage(
                           imageUrl: work.getCoverImageUrl(host, token: token),
                           httpHeaders: httpHeaders,
-                          cacheKey: 'work_cover_${work.id}',
+                          cacheKey: 'work_cover_v2_${work.id}',
                           fit: BoxFit.cover,
                           placeholder: (context, url) => Container(
                             color: Colors.grey[200],

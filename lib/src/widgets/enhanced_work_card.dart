@@ -761,7 +761,7 @@ class _EnhancedWorkCardState extends ConsumerState<EnhancedWorkCard> {
           child: CachedNetworkImage(
             imageUrl: url,
             httpHeaders: httpHeaders,
-            cacheKey: 'work_cover_${widget.work.id}',
+            cacheKey: 'work_cover_v2_${widget.work.id}',
             memCacheWidth: targetWidth, // 降低解码分辨率，减少 GPU / CPU 压力
             width: double.infinity,
             height: double.infinity,
