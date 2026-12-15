@@ -405,23 +405,46 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
     final isLandscape =
         MediaQuery.orientationOf(context) == Orientation.landscape;
     final spacing = isLandscape ? 24.0 : 8.0;
+    final displaySettings = ref.watch(workCardDisplayProvider);
     final crossAxisCount = isMasonry
-        ? ref.watch(workCardDisplayProvider).applyCardSize(
+        ? displaySettings.applyCardSize(
               ResponsiveGridHelper.getBigGridCrossAxisCount(context),
             )
         : 1;
     final contentPadding = isMasonry ? spacing : 8.0;
+    final availableWidth = MediaQuery.sizeOf(context).width;
+    final cellWidth = isMasonry
+        ? ((availableWidth -
+                    contentPadding * 2 -
+                    spacing * (crossAxisCount - 1)) /
+                crossAxisCount)
+            .clamp(1.0, availableWidth)
+            .toDouble()
+        : availableWidth;
+    final gridMainAxisExtent = isMasonry
+        ? EnhancedWorkCard.gridMainAxisExtent(
+            cellWidth: cellWidth,
+            crossAxisCount: crossAxisCount,
+            isLandscape: isLandscape,
+            displaySettings: displaySettings,
+          )
+        : null;
 
     return VirtualizedSliverCollection(
       controller: _scrollController,
       items: state.works,
       itemId: (work) => work.id,
       layout: isMasonry
-          ? VirtualizedCollectionLayout.masonry
+          ? VirtualizedCollectionLayout.grid
           : VirtualizedCollectionLayout.list,
-      masonryCrossAxisCount: isMasonry ? crossAxisCount : null,
-      masonryMainAxisSpacing: spacing,
-      masonryCrossAxisSpacing: spacing,
+      gridDelegate: isMasonry
+          ? SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: crossAxisCount,
+              mainAxisSpacing: spacing,
+              crossAxisSpacing: spacing,
+              mainAxisExtent: gridMainAxisExtent,
+            )
+          : null,
       padding: EdgeInsets.all(contentPadding),
       physics: ScrollOptimization.physics,
       sliversBefore: [

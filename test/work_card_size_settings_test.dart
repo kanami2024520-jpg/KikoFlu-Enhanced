@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:kikoeru_flutter/l10n/app_localizations.dart';
 import 'package:kikoeru_flutter/src/models/work.dart';
 import 'package:kikoeru_flutter/src/providers/work_card_display_provider.dart';
@@ -56,9 +55,9 @@ void main() {
 
     expect(
       tester
-          .widget<SliverMasonryGrid>(find.byType(SliverMasonryGrid))
+          .widget<SliverGrid>(find.byType(SliverGrid))
           .gridDelegate,
-      isA<SliverSimpleGridDelegateWithFixedCrossAxisCount>()
+      isA<SliverGridDelegateWithFixedCrossAxisCount>()
           .having((delegate) => delegate.crossAxisCount, 'crossAxisCount', 2),
     );
 
@@ -71,9 +70,9 @@ void main() {
 
     expect(
       tester
-          .widget<SliverMasonryGrid>(find.byType(SliverMasonryGrid))
+          .widget<SliverGrid>(find.byType(SliverGrid))
           .gridDelegate,
-      isA<SliverSimpleGridDelegateWithFixedCrossAxisCount>()
+      isA<SliverGridDelegateWithFixedCrossAxisCount>()
           .having((delegate) => delegate.crossAxisCount, 'crossAxisCount', 1),
     );
   });
@@ -102,9 +101,9 @@ void main() {
 
     expect(
       tester
-          .widget<SliverMasonryGrid>(find.byType(SliverMasonryGrid))
+          .widget<SliverGrid>(find.byType(SliverGrid))
           .gridDelegate,
-      isA<SliverSimpleGridDelegateWithFixedCrossAxisCount>()
+      isA<SliverGridDelegateWithFixedCrossAxisCount>()
           .having((delegate) => delegate.crossAxisCount, 'crossAxisCount', 2),
     );
   });
@@ -135,9 +134,9 @@ void main() {
 
     expect(
       tester
-          .widget<SliverMasonryGrid>(find.byType(SliverMasonryGrid))
+          .widget<SliverGrid>(find.byType(SliverGrid))
           .gridDelegate,
-      isA<SliverSimpleGridDelegateWithFixedCrossAxisCount>()
+      isA<SliverGridDelegateWithFixedCrossAxisCount>()
           .having((delegate) => delegate.crossAxisCount, 'crossAxisCount', 1),
     );
     expect(find.byType(AspectRatio), findsOneWidget);

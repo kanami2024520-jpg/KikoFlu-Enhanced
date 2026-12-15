@@ -11,6 +11,7 @@ import 'liquid_glass_layout.dart';
 import 'overscroll_next_page_detector.dart';
 import 'pagination_bar.dart';
 import 'async_state_view.dart';
+import 'smooth_wheel_scroll.dart';
 
 enum VirtualizedCollectionLayout { list, grid, masonry }
 
@@ -168,6 +169,7 @@ class VirtualizedSliverCollection<T> extends StatefulWidget {
     this.addRepaintBoundaries = true,
     this.fillEmptyViewport = true,
     this.collectionTrailingBuilder,
+    this.enableSmoothWheelScroll = true,
   })  : assert(
           layout != VirtualizedCollectionLayout.grid || gridDelegate != null,
           'gridDelegate is required for grid layout',
@@ -222,6 +224,7 @@ class VirtualizedSliverCollection<T> extends StatefulWidget {
   final bool addRepaintBoundaries;
   final bool fillEmptyViewport;
   final WidgetBuilder? collectionTrailingBuilder;
+  final bool enableSmoothWheelScroll;
 
   @override
   State<VirtualizedSliverCollection<T>> createState() =>
@@ -505,7 +508,10 @@ class _VirtualizedSliverCollectionState<T>
         }
         final item = widget.items[index];
         final id = widget.itemId(item);
-        final child = widget.itemBuilder(context, item, index);
+        var child = widget.itemBuilder(context, item, index);
+        if (widget.enableSmoothWheelScroll) {
+          child = SmoothWheelScroll(controller: _controller, child: child);
+        }
         if (!_tracksItems) {
           return KeyedSubtree(key: _VirtualizedItemKey(id), child: child);
         }

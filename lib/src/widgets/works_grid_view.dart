@@ -110,6 +110,22 @@ class WorksGridView extends ConsumerWidget {
         LayoutType.list => 1,
       };
       final isGrid = layoutType != LayoutType.list;
+      final cellWidth = isGrid
+          ? ((availableWidth -
+                      resolvedPadding.horizontal -
+                      spacing * (crossAxisCount - 1)) /
+                  crossAxisCount)
+              .clamp(1.0, availableWidth)
+              .toDouble()
+          : availableWidth;
+      final gridMainAxisExtent = isGrid
+          ? EnhancedWorkCard.gridMainAxisExtent(
+              cellWidth: cellWidth,
+              crossAxisCount: crossAxisCount,
+              isLandscape: isLandscape,
+              displaySettings: displaySettings,
+            )
+          : null;
       return VirtualizedSliverCollection<Work>(
         controller: scrollController,
         pageStorageKey: pageStorageKey,
@@ -123,11 +139,16 @@ class WorksGridView extends ConsumerWidget {
           isListLayout: layoutType == LayoutType.list,
         ),
         layout: isGrid
-            ? VirtualizedCollectionLayout.masonry
+            ? VirtualizedCollectionLayout.grid
             : VirtualizedCollectionLayout.list,
-        masonryCrossAxisCount: isGrid ? crossAxisCount : null,
-        masonryCrossAxisSpacing: spacing,
-        masonryMainAxisSpacing: spacing,
+        gridDelegate: isGrid
+            ? SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: crossAxisCount,
+                mainAxisSpacing: spacing,
+                crossAxisSpacing: spacing,
+                mainAxisExtent: gridMainAxisExtent,
+              )
+            : null,
         padding: collectionPadding,
         isInitialLoading: isLoading && works.isEmpty,
         isRefreshing: isRefreshing,

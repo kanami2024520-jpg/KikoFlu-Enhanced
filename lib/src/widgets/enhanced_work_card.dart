@@ -32,6 +32,46 @@ class EnhancedWorkCard extends ConsumerStatefulWidget {
     this.isListLayout,
   });
 
+  /// Deterministic grid cell height (cover + info area) so scroll extents stay
+  /// stable while scrolling (no masonry re-estimation / scrollbar twitching).
+  static double gridMainAxisExtent({
+    required double cellWidth,
+    required int crossAxisCount,
+    required bool isLandscape,
+    required WorkCardDisplaySettings displaySettings,
+  }) {
+    final isCompact = crossAxisCount >= 5 ||
+        (crossAxisCount == 3 && !isLandscape) ||
+        cellWidth < 160;
+    final scale = displaySettings.fontScale.multiplier;
+    if (isCompact) {
+      final titleFont = displaySettings.scaleFontSize(
+        isLandscape ? 13.5 : 11.0,
+      );
+      final info = 12.0 + titleFont * 1.1 * 2 + 4.0;
+      return cellWidth / 1.0 + info;
+    }
+    final titleFont =
+        displaySettings.scaleFontSize(isLandscape ? 14.5 : 12.0);
+    final bodyFont = displaySettings.scaleFontSize(isLandscape ? 13.5 : 10.0);
+    final priceFont =
+        displaySettings.scaleFontSize(isLandscape ? 13.5 : 10.0);
+    final ratingFont =
+        displaySettings.scaleFontSize(isLandscape ? 13.0 : 9.0);
+    double line(double size) => size * 1.35;
+    var info = 16.0; // top + bottom padding
+    info += titleFont * 1.1 * 2;
+    if (displaySettings.showCircle) info += 3 + line(bodyFont);
+    if (displaySettings.showPrice) info += 3 + line(priceFont);
+    if (displaySettings.showRating) info += 3 + line(ratingFont);
+    if (displaySettings.showDuration) info += 3 + line(bodyFont);
+    info += 4; // gap before VA/tags
+    info += 16 * scale + 2; // voice actors row (reserved)
+    info += 16 * scale + 2; // tags row (reserved)
+    info += 2;
+    return cellWidth / 1.3 + info;
+  }
+
   @override
   ConsumerState<EnhancedWorkCard> createState() => _EnhancedWorkCardState();
 }
@@ -249,23 +289,30 @@ class _EnhancedWorkCardState extends ConsumerState<EnhancedWorkCard> {
                 ],
               ),
             ),
-            // 信息区域 - 自适应高度
-            Padding(
-              padding: const EdgeInsets.all(6.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  // 标题
-                  Text(
-                    widget.work.title,
-                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          height: 1.1,
-                          fontSize: titleFontSize,
-                        ),
+            // 信息区域 - 固定网格内裁剪，避免高度变化抖动
+            Expanded(
+              child: ClipRect(
+                child: SingleChildScrollView(
+                  physics: const NeverScrollableScrollPhysics(),
+                  padding: const EdgeInsets.all(6.0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      // 标题
+                      Text(
+                        widget.work.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.bold,
+                              height: 1.1,
+                              fontSize: titleFontSize,
+                            ),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
           ],
@@ -345,27 +392,34 @@ class _EnhancedWorkCardState extends ConsumerState<EnhancedWorkCard> {
                 ],
               ),
             ),
-            // 信息区域 - 自适应高度
-            Padding(
-              padding: const EdgeInsets.all(8.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  // 标题
-                  Text(
-                    widget.work.title,
-                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          height: 1.1,
-                          fontSize: titleFontSize,
-                        ),
-                  ),
+            // 信息区域 - 固定网格内裁剪，避免高度变化抖动
+            Expanded(
+              child: ClipRect(
+                child: SingleChildScrollView(
+                  physics: const NeverScrollableScrollPhysics(),
+                  padding: const EdgeInsets.all(8.0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      // 标题
+                      Text(
+                        widget.work.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.bold,
+                              height: 1.1,
+                              fontSize: titleFontSize,
+                            ),
+                      ),
                   const SizedBox(height: 3),
                   // 社团名称
                   if (displaySettings.showCircle)
                     Text(
                       widget.work.name ?? '',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                             color: Colors.grey[600],
                             fontSize: bodyFontSize,
@@ -438,11 +492,13 @@ class _EnhancedWorkCardState extends ConsumerState<EnhancedWorkCard> {
                   const SizedBox(height: 4),
                   if (widget.work.vas != null && widget.work.vas!.isNotEmpty)
                     _buildVoiceActorsRow(context),
-                  const SizedBox(height: 2),
-                  if (widget.work.tags != null && widget.work.tags!.isNotEmpty)
-                    _buildTagsRow(context),
-                  const SizedBox(height: 2),
-                ],
+                      const SizedBox(height: 2),
+                      if (widget.work.tags != null && widget.work.tags!.isNotEmpty)
+                        _buildTagsRow(context),
+                      const SizedBox(height: 2),
+                    ],
+                  ),
+                ),
               ),
             ),
           ],
