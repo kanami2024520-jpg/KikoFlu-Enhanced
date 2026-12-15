@@ -7,6 +7,8 @@ import '../services/history_database.dart';
 import '../services/audio_player_service.dart' as import_service;
 import '../services/log_service.dart';
 import '../services/playback_history_service.dart';
+import '../services/history_sync_service.dart';
+import 'auth_provider.dart';
 import '../utils/paged_collection.dart';
 
 class HistoryState {
@@ -63,7 +65,14 @@ class HistoryState {
 
 final historyProvider =
     StateNotifierProvider<HistoryNotifier, HistoryState>((ref) {
-  return HistoryNotifier(ref);
+  final notifier = HistoryNotifier(ref);
+  ref.listen<AuthState>(authProvider, (previous, next) {
+    if (previous?.host != next.host ||
+        previous?.currentUser?.name != next.currentUser?.name) {
+      unawaited(notifier.onSyncTargetChanged());
+    }
+  });
+  return notifier;
 });
 
 class HistoryNotifier extends StateNotifier<HistoryState> {
@@ -71,11 +80,62 @@ class HistoryNotifier extends StateNotifier<HistoryState> {
   final Ref _ref;
 
   HistoryNotifier(this._ref) : super(const HistoryState()) {
+    _ensureSyncConfigured();
+    _lastSyncOwner = HistorySyncService.instance.ownerKey;
     load(refresh: true);
     _initHistoryUpdateListener();
+    _initSyncListener();
+    unawaited(_syncFromServer(force: false));
+  }
+
+  /// authProvider may not have been listened to yet if this provider is first
+  /// read on the history screen, so configure the sync target from the current
+  /// auth state if needed.
+  void _ensureSyncConfigured() {
+    if (HistorySyncService.instance.ownerKey != null) return;
+    final auth = _ref.read(authProvider);
+    final name = auth.currentUser?.name ?? '';
+    final api = _ref.read(kikoeruApiServiceProvider);
+    HistorySyncService.instance.configure(
+      api,
+      host: auth.host,
+      username: name,
+      isGuest: name == 'guest' || auth.currentUser?.group == 'guest',
+    );
   }
 
   StreamSubscription? _historyUpdateSubscription;
+  StreamSubscription? _syncSubscription;
+  String? _lastSyncOwner;
+
+  void _initSyncListener() {
+    _syncSubscription =
+        HistorySyncService.instance.historyChangedStream.listen((_) {
+      load(force: true);
+    });
+  }
+
+  /// Runs a server pull (throttled unless [force]) and reloads the list.
+  Future<void> _syncFromServer({required bool force}) async {
+    final sync = HistorySyncService.instance;
+    if (!sync.enabled) return;
+    await sync.pull(force: force);
+    if (!mounted) return;
+    await load(refresh: true, force: true);
+  }
+
+  /// Called by the auth listener when account/server changes.
+  Future<void> onSyncTargetChanged() async {
+    final sync = HistorySyncService.instance;
+    final owner = sync.ownerKey;
+    if (owner == _lastSyncOwner) return;
+    _lastSyncOwner = owner;
+    if (sync.enabled) {
+      await _syncFromServer(force: true);
+    } else {
+      await load(refresh: true, force: true);
+    }
+  }
   DateTime _lastRefreshTime = DateTime.now();
   final PagedRequestGate _requestGate = PagedRequestGate();
 
@@ -100,11 +160,20 @@ class HistoryNotifier extends StateNotifier<HistoryState> {
     );
 
     try {
-      final records = await HistoryDatabase.instance.getAllHistory(
-        limit: state.pageSize,
-        offset: offset,
-      );
-      final totalCount = await HistoryDatabase.instance.getHistoryCount();
+      final owner = HistorySyncService.instance.ownerKey;
+      final records = owner != null
+          ? await HistoryDatabase.instance.getHistoryForOwner(
+              owner,
+              limit: state.pageSize,
+              offset: offset,
+            )
+          : await HistoryDatabase.instance.getAllHistory(
+              limit: state.pageSize,
+              offset: offset,
+            );
+      final totalCount = owner != null
+          ? await HistoryDatabase.instance.getHistoryCountForOwner(owner)
+          : await HistoryDatabase.instance.getHistoryCount();
       if (!_requestGate.isCurrent(token)) return;
 
       state = state.copyWith(
@@ -135,6 +204,9 @@ class HistoryNotifier extends StateNotifier<HistoryState> {
   }
 
   Future<void> refresh() async {
+    if (HistorySyncService.instance.enabled) {
+      await _syncFromServer(force: true);
+    }
     await load(refresh: true, force: true);
   }
 
@@ -160,6 +232,7 @@ class HistoryNotifier extends StateNotifier<HistoryState> {
       {AudioTrack? track, int? positionMs}) async {
     final now = DateTime.now();
     final audioService = PlaybackHistoryService.instance;
+    final sync = HistorySyncService.instance;
 
     int playlistIndex = 0;
     int playlistTotal = 0;
@@ -186,6 +259,8 @@ class HistoryNotifier extends StateNotifier<HistoryState> {
             playlistIndex > 0 ? playlistIndex : existing.playlistIndex,
         playlistTotal:
             playlistTotal > 0 ? playlistTotal : existing.playlistTotal,
+        ownerKey: sync.ownerKey ?? existing.ownerKey,
+        syncDirty: sync.enabled,
       );
     } else {
       record = HistoryRecord(
@@ -195,15 +270,21 @@ class HistoryNotifier extends StateNotifier<HistoryState> {
         lastPositionMs: positionMs ?? 0,
         playlistIndex: playlistIndex,
         playlistTotal: playlistTotal,
+        ownerKey: sync.ownerKey,
+        syncDirty: sync.enabled,
       );
     }
 
     await HistoryDatabase.instance.addOrUpdate(record);
+    if (sync.enabled) {
+      sync.markDirty(work.id, urgent: true);
+    }
     await load(force: true);
   }
 
   Future<void> remove(int workId) async {
     await HistoryDatabase.instance.delete(workId);
+    await HistorySyncService.instance.deleteRemote(workId);
     await load(force: true);
   }
 
@@ -239,6 +320,7 @@ class HistoryNotifier extends StateNotifier<HistoryState> {
   @override
   void dispose() {
     _historyUpdateSubscription?.cancel();
+    _syncSubscription?.cancel();
     super.dispose();
   }
 }

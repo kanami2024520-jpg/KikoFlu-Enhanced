@@ -30,7 +30,7 @@ class HistoryDatabase {
 
     return await openDatabase(
       path,
-      version: 2,
+      version: 3,
       onCreate: _createDB,
       onUpgrade: _onUpgrade,
     );
@@ -45,7 +45,10 @@ class HistoryDatabase {
         last_track_json TEXT,
         last_position_ms INTEGER DEFAULT 0,
         playlist_index INTEGER DEFAULT 0,
-        playlist_total INTEGER DEFAULT 0
+        playlist_total INTEGER DEFAULT 0,
+        owner_key TEXT,
+        sync_dirty INTEGER DEFAULT 0,
+        server_state_json TEXT
       )
     ''');
   }
@@ -68,6 +71,20 @@ class HistoryDatabase {
       } catch (e) {
         // If columns already exist or error, ignore (or handle appropriately)
         logOutput('Migration error (ignored): $e');
+      }
+    }
+    if (oldVersion < 3) {
+      // Version 3: sync bookkeeping for server history sync
+      for (final column in const [
+        'owner_key TEXT',
+        'sync_dirty INTEGER DEFAULT 0',
+        'server_state_json TEXT',
+      ]) {
+        try {
+          await db.execute('ALTER TABLE history ADD COLUMN $column');
+        } catch (e) {
+          logOutput('Migration error (ignored): $e');
+        }
       }
     }
   }
@@ -125,5 +142,144 @@ class HistoryDatabase {
   Future<void> clear() async {
     final db = await instance.database;
     await db.delete('history');
+  }
+
+  // ---------------------------------------------------------------------------
+  // Server sync helpers
+  // ---------------------------------------------------------------------------
+
+  /// Records that were changed locally and still need to be pushed to the
+  /// server for [ownerKey].
+  Future<List<HistoryRecord>> getDirtyHistory(String ownerKey) async {
+    final db = await instance.database;
+    final result = await db.query(
+      'history',
+      where: 'sync_dirty = 1 AND owner_key = ?',
+      whereArgs: [ownerKey],
+      orderBy: 'last_played_time DESC',
+    );
+    return result.map((json) => HistoryRecord.fromMap(json)).toList();
+  }
+
+  /// Stores a record pulled from the server when the local row is absent or
+  /// not dirty (so a newer local playback is never overwritten by a pull).
+  Future<void> mergeRemoteRecord(HistoryRecord remote, String ownerKey) async {
+    final db = await instance.database;
+    final existingRows = await db.query(
+      'history',
+      where: 'work_id = ?',
+      whereArgs: [remote.work.id],
+      limit: 1,
+    );
+    if (existingRows.isNotEmpty) {
+      final existing = HistoryRecord.fromMap(existingRows.first);
+      if (existing.syncDirty && existing.ownerKey == ownerKey) {
+        return;
+      }
+      // The server only gives a date (no time), so compare by date.
+      final localDate = DateTime(
+        existing.lastPlayedTime.year,
+        existing.lastPlayedTime.month,
+        existing.lastPlayedTime.day,
+      );
+      final remoteDate = DateTime(
+        remote.lastPlayedTime.year,
+        remote.lastPlayedTime.month,
+        remote.lastPlayedTime.day,
+      );
+      if (localDate.isAfter(remoteDate)) {
+        return;
+      }
+    }
+    await db.insert(
+      'history',
+      remote.copyWith(ownerKey: ownerKey, syncDirty: false).toMap(),
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  /// Marks a record as synced after a successful push.
+  Future<void> markSynced(int workId, {Map<String, dynamic>? serverState}) async {
+    final db = await instance.database;
+    final rows = await db.query(
+      'history',
+      where: 'work_id = ?',
+      whereArgs: [workId],
+      limit: 1,
+    );
+    if (rows.isEmpty) return;
+    final record = HistoryRecord.fromMap(rows.first);
+    await db.insert(
+      'history',
+      record
+          .copyWith(
+            syncDirty: false,
+            serverState: serverState ?? record.serverState,
+          )
+          .toMap(),
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  /// Removes remote records for [ownerKey] that no longer exist on the server.
+  Future<void> pruneRemoteMissing(
+    String ownerKey,
+    Set<int> remoteWorkIds,
+  ) async {
+    final db = await instance.database;
+    final rows = await db.query(
+      'history',
+      columns: ['work_id'],
+      where: 'owner_key = ? AND sync_dirty = 0',
+      whereArgs: [ownerKey],
+    );
+    for (final row in rows) {
+      final id = row['work_id'] as int;
+      if (!remoteWorkIds.contains(id)) {
+        await db.delete(
+          'history',
+          where: 'work_id = ? AND sync_dirty = 0',
+          whereArgs: [id],
+        );
+      }
+    }
+  }
+
+  /// Assigns an owner to legacy rows (created before sync existed) so they
+  /// don't show up for every account.
+  Future<void> assignLegacyOwner(String ownerKey) async {
+    final db = await instance.database;
+    await db.update(
+      'history',
+      {'owner_key': ownerKey},
+      where: 'owner_key IS NULL',
+    );
+  }
+
+  /// Returns history rows visible to [ownerKey] (including legacy rows).
+  Future<List<HistoryRecord>> getHistoryForOwner(
+    String ownerKey, {
+    int? limit,
+    int? offset,
+  }) async {
+    final db = await instance.database;
+    final result = await db.query(
+      'history',
+      where: 'owner_key = ? OR owner_key IS NULL',
+      whereArgs: [ownerKey],
+      orderBy: 'last_played_time DESC',
+      limit: limit,
+      offset: offset,
+    );
+    return result.map((json) => HistoryRecord.fromMap(json)).toList();
+  }
+
+  Future<int> getHistoryCountForOwner(String ownerKey) async {
+    final db = await instance.database;
+    final result = await db.rawQuery(
+      'SELECT COUNT(*) as count FROM history WHERE owner_key = ? OR owner_key IS NULL',
+      [ownerKey],
+    );
+    return Sqflite.firstIntValue(result) ?? 0;
   }
 }

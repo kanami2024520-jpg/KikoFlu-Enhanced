@@ -226,6 +226,9 @@ class KikoeruApiService {
   bool get isOfficialServer => ServerUtils.isOfficialServer(_host);
   bool get _isOfficialServer => isOfficialServer;
 
+  /// Current normalized server URL (null before init).
+  String? get host => _host;
+
   /// Whether the current server is on the local network.
   bool get isLocalServer => !_isOfficialServer && ServerUtils.isLocalServer(_host);
 
@@ -1993,22 +1996,33 @@ class KikoeruApiService {
     }
   }
 
-  // Progress API
-  Future<void> updateProgress(int workId, double progress) async {
-    try {
-      await _dio.put('/api/progress/$workId', data: {'progress': progress});
-    } catch (e) {
-      throw KikoeruApiException('Failed to update progress', e);
-    }
+  // Play history API (server-side /api/histroy, same shape as the web player)
+  Future<Map<String, dynamic>> getPlayHistory({
+    int page = 1,
+    String sort = 'desc',
+  }) async {
+    final response = await _dio.get(
+      '/api/histroy',
+      queryParameters: {'page': page, 'sort': sort},
+    );
+    return response.data as Map<String, dynamic>;
   }
 
-  Future<Map<String, dynamic>> getProgress(int workId) async {
-    try {
-      final response = await _dio.get('/api/progress/$workId');
-      return response.data;
-    } catch (e) {
-      throw KikoeruApiException('Failed to get progress', e);
-    }
+  Future<void> updatePlayHistory(
+    int workId,
+    Map<String, dynamic> state,
+  ) async {
+    await _dio.put(
+      '/api/histroy',
+      data: {'work_id': workId, 'state': state},
+    );
+  }
+
+  Future<void> deletePlayHistory(int workId) async {
+    await _dio.delete(
+      '/api/histroy',
+      data: {'work_id': workId},
+    );
   }
 
   // Download API

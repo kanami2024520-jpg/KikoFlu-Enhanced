@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,6 +10,7 @@ import '../services/kikoeru_api_service.dart';
 import '../services/storage_service.dart';
 import '../services/account_database.dart';
 import '../services/log_service.dart';
+import '../services/history_sync_service.dart';
 import '../utils/server_utils.dart';
 
 final _log = LogService.instance;
@@ -646,7 +648,31 @@ class AuthNotifier extends StateNotifier<AuthState> {
 // Providers
 final authProvider = StateNotifierProvider<AuthNotifier, AuthState>((ref) {
   final apiService = ref.watch(kikoeruApiServiceProvider);
-  return AuthNotifier(apiService);
+  final notifier = AuthNotifier(apiService);
+
+  void configureHistorySync(AuthState state) {
+    final name = state.currentUser?.name ?? '';
+    HistorySyncService.instance.configure(
+      apiService,
+      host: state.host,
+      username: name,
+      isGuest: name == 'guest' || state.currentUser?.group == 'guest',
+    );
+    // Kick a throttled pull whenever we end up logged in on a server.
+    if (HistorySyncService.instance.enabled && state.isLoggedIn) {
+      unawaited(HistorySyncService.instance.pull());
+    }
+  }
+
+  ref.listen<AuthState>(authProvider, (previous, next) {
+    if (previous?.host != next.host ||
+        previous?.currentUser?.name != next.currentUser?.name ||
+        previous?.isLoggedIn != next.isLoggedIn) {
+      configureHistorySync(next);
+    }
+  });
+
+  return notifier;
 });
 
 // Convenience providers

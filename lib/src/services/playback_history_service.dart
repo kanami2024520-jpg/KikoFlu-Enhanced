@@ -3,6 +3,7 @@ import '../models/audio_track.dart';
 import '../models/history_record.dart';
 import '../models/work.dart';
 import 'audio_player_service.dart';
+import 'history_sync_service.dart';
 import 'log_service.dart';
 import 'playback_history_store.dart';
 
@@ -231,6 +232,8 @@ class PlaybackHistoryService {
 
     final now = DateTime.now();
 
+    final sync = HistorySyncService.instance;
+    final existing = await _store.getByWorkId(_currentWork!.id);
     final record = HistoryRecord(
       work: _currentWork!,
       lastPlayedTime: now,
@@ -238,6 +241,9 @@ class PlaybackHistoryService {
       lastPositionMs: _lastKnownPositionMs,
       playlistIndex: _playlistIndex,
       playlistTotal: _playlistTotal,
+      ownerKey: sync.ownerKey ?? existing?.ownerKey,
+      syncDirty: sync.enabled,
+      serverState: existing?.serverState,
     );
 
     try {
@@ -247,6 +253,12 @@ class PlaybackHistoryService {
 
       // 通知外部历史已更新
       _historyUpdatedController.add(_currentWorkId);
+
+      // 同步到后端：暂停/停止/seek/切歌/进后台立即推；周期 checkpoint 节流推
+      if (sync.enabled) {
+        final urgent = reason != FlushReason.checkpoint;
+        sync.markDirty(record.work.id, urgent: urgent);
+      }
     } catch (e) {
       logOutput('[PlaybackHistoryService] Failed to persist ($reason): $e');
     }
