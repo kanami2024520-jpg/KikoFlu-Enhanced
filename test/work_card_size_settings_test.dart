@@ -146,21 +146,27 @@ void main() {
     );
   });
 
-  testWidgets('settings screen updates card text size segmented control',
+  testWidgets('settings screen exposes card font family and size sliders',
       (tester) async {
     await tester.pumpWidget(_testApp(const WorkCardDisplaySettingsScreen()));
     await _pumpAsyncPreferenceLoad(tester);
 
-    await tester.tap(find.text('XL').last);
-    await tester.pump();
+    expect(find.text('Card font'), findsOneWidget);
+    expect(find.byType(Slider), findsNWidgets(2));
 
     final container = ProviderScope.containerOf(
       tester.element(find.byType(WorkCardDisplaySettingsScreen)),
     );
+    final notifier = container.read(workCardDisplayProvider.notifier);
+    await notifier.updateFontFamily('DejaVu Sans');
+    await notifier.updateTitleFontScale(1.3);
+    await notifier.updateBodyFontScale(0.9);
+    await tester.pump();
 
-    expect(
-      container.read(workCardDisplayProvider).fontScale,
-      WorkCardFontScale.extraLarge,
-    );
+    final settings = container.read(workCardDisplayProvider);
+    expect(settings.fontFamily, 'DejaVu Sans');
+    expect(settings.titleFontScale, closeTo(1.3, 0.001));
+    expect(settings.bodyFontScale, closeTo(0.9, 0.001));
+    expect(find.text('DejaVu Sans'), findsOneWidget);
   });
 }

@@ -128,4 +128,44 @@ void main() {
       WorkCardFontScale.normal.value,
     );
   });
+
+  test('migrates legacy font preset and persists free font and scales',
+      () async {
+    SharedPreferences.setMockInitialValues({
+      WorkCardDisplayNotifier.keyFontScale:
+          WorkCardFontScale.extraLarge.value,
+    });
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+
+    await _pumpAsyncPreferenceLoad();
+    var settings = container.read(workCardDisplayProvider);
+    expect(settings.titleFontScale, closeTo(1.24, 0.001));
+    expect(settings.bodyFontScale, closeTo(1.24, 0.001));
+    expect(settings.fontFamily, isEmpty);
+
+    final notifier = container.read(workCardDisplayProvider.notifier);
+    await notifier.updateFontFamily('Noto Sans CJK SC');
+    await notifier.updateTitleFontScale(1.35);
+    await notifier.updateBodyFontScale(0.85);
+
+    settings = container.read(workCardDisplayProvider);
+    expect(settings.fontFamily, 'Noto Sans CJK SC');
+    expect(settings.titleFontScale, closeTo(1.35, 0.001));
+    expect(settings.bodyFontScale, closeTo(0.85, 0.001));
+
+    final prefs = await SharedPreferences.getInstance();
+    expect(
+      prefs.getString(WorkCardDisplayNotifier.keyFontFamily),
+      'Noto Sans CJK SC',
+    );
+    expect(
+      prefs.getDouble(WorkCardDisplayNotifier.keyTitleFontScale),
+      closeTo(1.35, 0.001),
+    );
+    expect(
+      prefs.getDouble(WorkCardDisplayNotifier.keyBodyFontScale),
+      closeTo(0.85, 0.001),
+    );
+  });
 }

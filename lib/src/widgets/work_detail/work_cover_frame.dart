@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../../l10n/app_localizations.dart';
@@ -48,31 +50,33 @@ class WorkCoverFrame extends StatelessWidget {
             color: Colors.transparent,
             borderRadius: BorderRadius.circular(12),
             clipBehavior: Clip.antiAlias,
-            child: Container(
-              width: isLandscape ? null : double.infinity,
+            child: ConstrainedBox(
               constraints: BoxConstraints(
-                maxHeight: isLandscape ? mediaSize.height * 0.8 : 500,
+                maxHeight: math.min(mediaSize.height * (isLandscape ? 0.8 : 1.0), 420.0),
                 maxWidth:
                     isLandscape ? mediaSize.width * 0.45 : double.infinity,
               ),
-              child: PrivacyBlurCover(
-                borderRadius: BorderRadius.circular(12),
-                child: Stack(
-                  fit: StackFit.passthrough,
-                  children: [
-                    ...layers,
-                    if (showAgeRating && AgeRatingFormatter.hasValue(age))
-                      Positioned(
-                        left: _coverBadgeInset,
-                        bottom: _coverBadgeInset,
-                        child: AgeRatingChip(
-                          key: const ValueKey('work-cover-age-badge'),
-                          age: age,
-                          compact: true,
+              child: AspectRatio(
+                aspectRatio: 4 / 3,
+                child: PrivacyBlurCover(
+                  borderRadius: BorderRadius.circular(12),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      ...layers,
+                      if (showAgeRating && AgeRatingFormatter.hasValue(age))
+                        Positioned(
+                          left: _coverBadgeInset,
+                          bottom: _coverBadgeInset,
+                          child: AgeRatingChip(
+                            key: const ValueKey('work-cover-age-badge'),
+                            age: age,
+                            compact: true,
+                          ),
                         ),
-                      ),
-                    if (showSubtitleBadge) const _SubtitleBadge(),
-                  ],
+                      if (showSubtitleBadge) const _SubtitleBadge(),
+                    ],
+                  ),
                 ),
               ),
             ),

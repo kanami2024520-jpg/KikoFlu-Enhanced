@@ -43,21 +43,21 @@ class EnhancedWorkCard extends ConsumerStatefulWidget {
     final isCompact = crossAxisCount >= 5 ||
         (crossAxisCount == 3 && !isLandscape) ||
         cellWidth < 160;
-    final scale = displaySettings.fontScale.multiplier;
     if (isCompact) {
-      final titleFont = displaySettings.scaleFontSize(
+      final titleFont = displaySettings.scaleTitleFontSize(
         isLandscape ? 13.5 : 11.0,
       );
       final info = 12.0 + titleFont * 1.1 * 2 + 4.0;
       return cellWidth / 1.0 + info;
     }
     final titleFont =
-        displaySettings.scaleFontSize(isLandscape ? 14.5 : 12.0);
-    final bodyFont = displaySettings.scaleFontSize(isLandscape ? 13.5 : 10.0);
+        displaySettings.scaleTitleFontSize(isLandscape ? 14.5 : 12.0);
+    final bodyFont =
+        displaySettings.scaleBodyFontSize(isLandscape ? 13.5 : 10.0);
     final priceFont =
-        displaySettings.scaleFontSize(isLandscape ? 13.5 : 10.0);
+        displaySettings.scaleBodyFontSize(isLandscape ? 13.5 : 10.0);
     final ratingFont =
-        displaySettings.scaleFontSize(isLandscape ? 13.0 : 9.0);
+        displaySettings.scaleBodyFontSize(isLandscape ? 13.0 : 9.0);
     double line(double size) => size * 1.35;
     var info = 16.0; // top + bottom padding
     info += titleFont * 1.1 * 2;
@@ -66,8 +66,8 @@ class EnhancedWorkCard extends ConsumerStatefulWidget {
     if (displaySettings.showRating) info += 3 + line(ratingFont);
     if (displaySettings.showDuration) info += 3 + line(bodyFont);
     info += 4; // gap before VA/tags
-    info += 16 * scale + 2; // voice actors row (reserved)
-    info += 16 * scale + 2; // tags row (reserved)
+    info += bodyFont * 1.25 + 4 + 2; // voice actors row (reserved)
+    info += bodyFont * 1.25 + 4 + 2; // tags row (reserved)
     info += 2;
     return cellWidth / 1.3 + info;
   }
@@ -180,7 +180,7 @@ class _EnhancedWorkCardState extends ConsumerState<EnhancedWorkCard> {
     final isLandscape =
         MediaQuery.orientationOf(context) == Orientation.landscape;
 
-    return LayoutBuilder(
+    final card = LayoutBuilder(
       builder: (context, constraints) {
         // A very narrow grid cell should use the compact content variant even
         // when a responsive fallback reduced a nominal grid to two columns.
@@ -221,6 +221,27 @@ class _EnhancedWorkCardState extends ConsumerState<EnhancedWorkCard> {
         );
       },
     );
+    return _applyCardFont(context, card, displaySettings);
+  }
+
+  Widget _applyCardFont(
+    BuildContext context,
+    Widget child,
+    WorkCardDisplaySettings displaySettings,
+  ) {
+    final family = displaySettings.fontFamily.trim();
+    if (family.isEmpty) return child;
+    final theme = Theme.of(context);
+    return Theme(
+      data: theme.copyWith(
+        textTheme: theme.textTheme.apply(fontFamily: family),
+        primaryTextTheme: theme.primaryTextTheme.apply(fontFamily: family),
+      ),
+      child: DefaultTextStyle.merge(
+        style: TextStyle(fontFamily: family),
+        child: child,
+      ),
+    );
   }
 
   // 紧凑卡片 (3列布局)
@@ -235,7 +256,7 @@ class _EnhancedWorkCardState extends ConsumerState<EnhancedWorkCard> {
     final isLandscape =
         MediaQuery.orientationOf(context) == Orientation.landscape;
     final titleFontSize =
-        displaySettings.scaleFontSize(isLandscape ? 13.5 : 11.0);
+        displaySettings.scaleTitleFontSize(isLandscape ? 13.5 : 11.0);
 
     return Card(
       clipBehavior: Clip.antiAlias,
@@ -333,13 +354,13 @@ class _EnhancedWorkCardState extends ConsumerState<EnhancedWorkCard> {
     final isLandscape =
         MediaQuery.orientationOf(context) == Orientation.landscape;
     final titleFontSize =
-        displaySettings.scaleFontSize(isLandscape ? 14.5 : 12.0);
+        displaySettings.scaleTitleFontSize(isLandscape ? 14.5 : 12.0);
     final bodyFontSize =
-        displaySettings.scaleFontSize(isLandscape ? 13.5 : 10.0);
+        displaySettings.scaleBodyFontSize(isLandscape ? 13.5 : 10.0);
     final priceFontSize =
-        displaySettings.scaleFontSize(isLandscape ? 13.5 : 10.0);
+        displaySettings.scaleBodyFontSize(isLandscape ? 13.5 : 10.0);
     final ratingFontSize =
-        displaySettings.scaleFontSize(isLandscape ? 13.0 : 9.0);
+        displaySettings.scaleBodyFontSize(isLandscape ? 13.0 : 9.0);
     final iconSize = isLandscape ? 14.0 : 12.0;
 
     return Card(
@@ -518,15 +539,15 @@ class _EnhancedWorkCardState extends ConsumerState<EnhancedWorkCard> {
   ) {
     final isLandscape =
         MediaQuery.orientationOf(context) == Orientation.landscape;
-    final rjFontSize = displaySettings.scaleFontSize(isLandscape ? 11.0 : 10.0);
+    final rjFontSize = displaySettings.scaleBodyFontSize(isLandscape ? 11.0 : 10.0);
     final titleFontSize =
-        displaySettings.scaleFontSize(isLandscape ? 16.0 : 14.0);
+        displaySettings.scaleTitleFontSize(isLandscape ? 16.0 : 14.0);
     final bodyFontSize =
-        displaySettings.scaleFontSize(isLandscape ? 14.0 : 12.0);
+        displaySettings.scaleBodyFontSize(isLandscape ? 14.0 : 12.0);
     final metaFontSize =
-        displaySettings.scaleFontSize(isLandscape ? 13.0 : 11.0);
+        displaySettings.scaleBodyFontSize(isLandscape ? 13.0 : 11.0);
     final tagFontSize =
-        displaySettings.scaleFontSize(isLandscape ? 13.0 : 11.0);
+        displaySettings.scaleBodyFontSize(isLandscape ? 13.0 : 11.0);
 
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -798,7 +819,7 @@ class _EnhancedWorkCardState extends ConsumerState<EnhancedWorkCard> {
     final isLandscape =
         MediaQuery.orientationOf(context) == Orientation.landscape;
     final displaySettings = ref.watch(workCardDisplayProvider);
-    final fontSize = displaySettings.scaleFontSize(isLandscape ? 13.0 : 11.0);
+    final fontSize = displaySettings.scaleBodyFontSize(isLandscape ? 13.0 : 11.0);
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -821,7 +842,7 @@ class _EnhancedWorkCardState extends ConsumerState<EnhancedWorkCard> {
     final isLandscape =
         MediaQuery.orientationOf(context) == Orientation.landscape;
     final displaySettings = ref.watch(workCardDisplayProvider);
-    final fontSize = displaySettings.scaleFontSize(isLandscape ? 13.0 : 10.0);
+    final fontSize = displaySettings.scaleBodyFontSize(isLandscape ? 13.0 : 10.0);
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -844,7 +865,7 @@ class _EnhancedWorkCardState extends ConsumerState<EnhancedWorkCard> {
     final isLandscape =
         MediaQuery.orientationOf(context) == Orientation.landscape;
     final displaySettings = ref.watch(workCardDisplayProvider);
-    final iconSize = displaySettings.scaleFontSize(isLandscape ? 16.0 : 14.0);
+    final iconSize = displaySettings.scaleTitleFontSize(isLandscape ? 16.0 : 14.0);
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -866,7 +887,7 @@ class _EnhancedWorkCardState extends ConsumerState<EnhancedWorkCard> {
     final isLandscape =
         MediaQuery.orientationOf(context) == Orientation.landscape;
     final displaySettings = ref.watch(workCardDisplayProvider);
-    final fontSize = displaySettings.scaleFontSize(isLandscape ? 13.0 : 10.0);
+    final fontSize = displaySettings.scaleBodyFontSize(isLandscape ? 13.0 : 10.0);
 
     return Container(
       constraints: const BoxConstraints(minHeight: 14),
@@ -890,7 +911,7 @@ class _EnhancedWorkCardState extends ConsumerState<EnhancedWorkCard> {
     final isLandscape =
         MediaQuery.orientationOf(context) == Orientation.landscape;
     final displaySettings = ref.watch(workCardDisplayProvider);
-    final fontSize = displaySettings.scaleFontSize(isLandscape ? 13.0 : 10.0);
+    final fontSize = displaySettings.scaleBodyFontSize(isLandscape ? 13.0 : 10.0);
 
     return Container(
       constraints: const BoxConstraints(minHeight: 14),

@@ -29,6 +29,7 @@ enum WorkCardSize {
   }
 }
 
+/// Legacy font scale presets, kept only to migrate old saved preferences.
 enum WorkCardFontScale {
   normal('normal', 1.0),
   large('large', 1.12),
@@ -51,6 +52,9 @@ enum WorkCardFontScale {
 
 /// 作品卡片显示设置
 class WorkCardDisplaySettings {
+  static const double minFontScale = 0.7;
+  static const double maxFontScale = 1.7;
+
   final bool showRating;
   final bool showPrice;
   final bool showSales;
@@ -61,6 +65,9 @@ class WorkCardDisplaySettings {
   final bool showAgeRating;
   final WorkCardSize cardSize;
   final WorkCardFontScale fontScale;
+  final String fontFamily;
+  final double titleFontScale;
+  final double bodyFontScale;
 
   const WorkCardDisplaySettings({
     this.showRating = true,
@@ -73,7 +80,13 @@ class WorkCardDisplaySettings {
     this.showAgeRating = false,
     this.cardSize = WorkCardSize.normal,
     this.fontScale = WorkCardFontScale.normal,
+    this.fontFamily = '',
+    this.titleFontScale = 1.0,
+    this.bodyFontScale = 1.0,
   });
+
+  static double normalizeScale(double value) =>
+      value.clamp(minFontScale, maxFontScale).toDouble();
 
   WorkCardDisplaySettings copyWith({
     bool? showRating,
@@ -86,6 +99,9 @@ class WorkCardDisplaySettings {
     bool? showAgeRating,
     WorkCardSize? cardSize,
     WorkCardFontScale? fontScale,
+    String? fontFamily,
+    double? titleFontScale,
+    double? bodyFontScale,
   }) {
     return WorkCardDisplaySettings(
       showRating: showRating ?? this.showRating,
@@ -98,6 +114,9 @@ class WorkCardDisplaySettings {
       showAgeRating: showAgeRating ?? this.showAgeRating,
       cardSize: cardSize ?? this.cardSize,
       fontScale: fontScale ?? this.fontScale,
+      fontFamily: fontFamily ?? this.fontFamily,
+      titleFontScale: normalizeScale(titleFontScale ?? this.titleFontScale),
+      bodyFontScale: normalizeScale(bodyFontScale ?? this.bodyFontScale),
     );
   }
 
@@ -111,9 +130,12 @@ class WorkCardDisplaySettings {
     );
   }
 
-  double scaleFontSize(double fontSize) {
-    return fontScale.apply(fontSize);
-  }
+  double scaleTitleFontSize(double fontSize) => fontSize * titleFontScale;
+
+  double scaleBodyFontSize(double fontSize) => fontSize * bodyFontScale;
+
+  /// Legacy alias retained for callers/tests; uses the body text scale.
+  double scaleFontSize(double fontSize) => scaleBodyFontSize(fontSize);
 }
 
 /// 作品卡片显示设置 Provider
@@ -129,6 +151,9 @@ class WorkCardDisplayNotifier extends StateNotifier<WorkCardDisplaySettings> {
   static const String keyAgeRating = '${_keyPrefix}age_rating';
   static const String keyCardSize = '${_keyPrefix}card_size';
   static const String keyFontScale = '${_keyPrefix}font_scale';
+  static const String keyFontFamily = '${_keyPrefix}font_family';
+  static const String keyTitleFontScale = '${_keyPrefix}title_font_scale';
+  static const String keyBodyFontScale = '${_keyPrefix}body_font_scale';
 
   final Set<String> _dirtyKeys = {};
 
@@ -141,6 +166,11 @@ class WorkCardDisplayNotifier extends StateNotifier<WorkCardDisplaySettings> {
       final prefs = await SharedPreferences.getInstance();
       if (!mounted) return;
 
+      final legacyScale =
+          WorkCardFontScale.fromValue(prefs.getString(keyFontScale));
+      final savedTitleScale = prefs.getDouble(keyTitleFontScale);
+      final savedBodyScale = prefs.getDouble(keyBodyFontScale);
+
       final loadedSettings = WorkCardDisplaySettings(
         showRating: prefs.getBool(_keyRating) ?? true,
         showPrice: prefs.getBool(_keyPrice) ?? true,
@@ -151,7 +181,14 @@ class WorkCardDisplayNotifier extends StateNotifier<WorkCardDisplaySettings> {
         showSubtitleTag: prefs.getBool(_keySubtitleTag) ?? true,
         showAgeRating: prefs.getBool(keyAgeRating) ?? false,
         cardSize: WorkCardSize.fromValue(prefs.getString(keyCardSize)),
-        fontScale: WorkCardFontScale.fromValue(prefs.getString(keyFontScale)),
+        fontScale: legacyScale,
+        fontFamily: prefs.getString(keyFontFamily) ?? '',
+        titleFontScale: WorkCardDisplaySettings.normalizeScale(
+          savedTitleScale ?? legacyScale.multiplier,
+        ),
+        bodyFontScale: WorkCardDisplaySettings.normalizeScale(
+          savedBodyScale ?? legacyScale.multiplier,
+        ),
       );
 
       if (_dirtyKeys.isEmpty) {
@@ -174,6 +211,13 @@ class WorkCardDisplayNotifier extends StateNotifier<WorkCardDisplaySettings> {
             _dirtyKeys.contains(keyAgeRating) ? state.showAgeRating : null,
         cardSize: _dirtyKeys.contains(keyCardSize) ? state.cardSize : null,
         fontScale: _dirtyKeys.contains(keyFontScale) ? state.fontScale : null,
+        fontFamily:
+            _dirtyKeys.contains(keyFontFamily) ? state.fontFamily : null,
+        titleFontScale: _dirtyKeys.contains(keyTitleFontScale)
+            ? state.titleFontScale
+            : null,
+        bodyFontScale:
+            _dirtyKeys.contains(keyBodyFontScale) ? state.bodyFontScale : null,
       );
       _dirtyKeys.clear();
     } catch (e) {
@@ -255,8 +299,38 @@ class WorkCardDisplayNotifier extends StateNotifier<WorkCardDisplaySettings> {
     await _saveSettings();
   }
 
+  /// Legacy preset updater: maps the preset to both new scales.
   Future<void> updateFontScale(WorkCardFontScale fontScale) async {
-    _applyLocalChange(state.copyWith(fontScale: fontScale), keyFontScale);
+    _dirtyKeys.addAll({keyTitleFontScale, keyBodyFontScale, keyFontScale});
+    state = state.copyWith(
+      fontScale: fontScale,
+      titleFontScale: fontScale.multiplier,
+      bodyFontScale: fontScale.multiplier,
+    );
+    await _saveSettings();
+  }
+
+  Future<void> updateFontFamily(String fontFamily) async {
+    _applyLocalChange(
+      state.copyWith(fontFamily: fontFamily.trim()),
+      keyFontFamily,
+    );
+    await _saveSettings();
+  }
+
+  Future<void> updateTitleFontScale(double scale) async {
+    _applyLocalChange(
+      state.copyWith(titleFontScale: scale),
+      keyTitleFontScale,
+    );
+    await _saveSettings();
+  }
+
+  Future<void> updateBodyFontScale(double scale) async {
+    _applyLocalChange(
+      state.copyWith(bodyFontScale: scale),
+      keyBodyFontScale,
+    );
     await _saveSettings();
   }
 
@@ -272,6 +346,9 @@ class WorkCardDisplayNotifier extends StateNotifier<WorkCardDisplaySettings> {
       keyAgeRating,
       keyCardSize,
       keyFontScale,
+      keyFontFamily,
+      keyTitleFontScale,
+      keyBodyFontScale,
     });
     state = const WorkCardDisplaySettings();
     await _saveSettings();
@@ -290,6 +367,9 @@ class WorkCardDisplayNotifier extends StateNotifier<WorkCardDisplaySettings> {
       await prefs.setBool(keyAgeRating, state.showAgeRating);
       await prefs.setString(keyCardSize, state.cardSize.value);
       await prefs.setString(keyFontScale, state.fontScale.value);
+      await prefs.setString(keyFontFamily, state.fontFamily);
+      await prefs.setDouble(keyTitleFontScale, state.titleFontScale);
+      await prefs.setDouble(keyBodyFontScale, state.bodyFontScale);
     } catch (e) {
       // 保存失败时静默处理
     }

@@ -1,6 +1,7 @@
 name: Linux x64
 
 on:
+  push:
   workflow_dispatch:
 
 permissions:
