@@ -664,7 +664,7 @@ final authProvider = StateNotifierProvider<AuthNotifier, AuthState>((ref) {
     }
   }
 
-  ref.listen<AuthState>(authProvider, (previous, next) {
+  ref.listenSelf((previous, next) {
     if (previous?.host != next.host ||
         previous?.currentUser?.name != next.currentUser?.name ||
         previous?.isLoggedIn != next.isLoggedIn) {
