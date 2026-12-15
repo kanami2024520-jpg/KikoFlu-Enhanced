@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../l10n/app_localizations.dart';
@@ -121,6 +123,20 @@ class UiSettingsScreen extends ConsumerWidget {
                 trailing: const Icon(Icons.arrow_forward_ios, size: 16),
                 onTap: () => _showPageSizeDialog(context, ref, pageSize),
               ),
+              if (Platform.isLinux)
+                SettingsSwitchTile(
+                  icon: Icons.web_asset_off,
+                  title: Localizations.localeOf(context).languageCode == 'zh'
+                      ? '隐藏窗口标题栏'
+                      : 'Hide window title bar',
+                  subtitle: Localizations.localeOf(context).languageCode == 'zh'
+                      ? '隐藏 GTK 标题栏；顶部保留细拖拽区域'
+                      : 'Hide the GTK header bar; keep a slim drag strip',
+                  value: ref.watch(hideWindowTitleBarProvider),
+                  onChanged: (value) => ref
+                      .read(hideWindowTitleBarProvider.notifier)
+                      .setHidden(value),
+                ),
             ],
           ),
         ],

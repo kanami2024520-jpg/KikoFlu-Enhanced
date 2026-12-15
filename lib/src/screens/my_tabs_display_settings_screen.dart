@@ -47,14 +47,13 @@ class MyTabsDisplaySettingsScreen extends ConsumerWidget {
                 subtitle: S.of(context).cannotBeDisabled,
                 trailing: const Switch(value: true, onChanged: null),
               ),
-              if (isOfficialServer)
-                SettingsSwitchTile(
-                  icon: Icons.playlist_play,
-                  title: S.of(context).playlists,
-                  subtitle: S.of(context).showPlaylists,
-                  value: settings.showPlaylists,
-                  onChanged: (value) => notifier.setShowPlaylists(value),
-                ),
+              SettingsSwitchTile(
+                icon: Icons.playlist_play,
+                title: S.of(context).playlists,
+                subtitle: S.of(context).showPlaylists,
+                value: settings.showPlaylists,
+                onChanged: (value) => notifier.setShowPlaylists(value),
+              ),
               SettingsSwitchTile(
                 icon: Icons.subtitles,
                 title: S.of(context).subtitleLibrary,

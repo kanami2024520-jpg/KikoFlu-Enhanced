@@ -17,6 +17,7 @@ import '../utils/system_ui_style.dart';
 import '../utils/ui_tokens.dart';
 import '../widgets/async_state_view.dart';
 import 'search_screen.dart';
+import 'random_listen_screen.dart';
 
 class WorksScreen extends ConsumerStatefulWidget {
   const WorksScreen({super.key});
@@ -302,6 +303,21 @@ class _WorksScreenState extends ConsumerState<WorksScreen>
       worksState.subtitleFilter,
     );
     return [
+      FloatingFeedToolAction(
+        icon: Icons.auto_awesome,
+        tooltip: Localizations.localeOf(context).languageCode == 'zh'
+            ? '随心听'
+            : 'Random pick',
+        onPressed: () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const RandomListenScreen()),
+        ),
+      ),
+      FloatingFeedToolAction(
+        icon: Icons.refresh,
+        tooltip: S.of(context).refresh,
+        onPressed: () => ref.read(worksProvider.notifier).refresh(),
+      ),
       FloatingFeedToolAction(
         icon: Icons.search,
         tooltip: S.of(context).search,

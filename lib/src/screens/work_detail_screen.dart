@@ -15,6 +15,7 @@ import '../services/work_track_file_builder.dart';
 import '../utils/system_ui_style.dart';
 import '../widgets/file_explorer_widget.dart';
 import '../widgets/file_selection_dialog.dart';
+import '../widgets/add_to_playlist_dialog.dart';
 import '../widgets/global_audio_player_wrapper.dart';
 import '../widgets/responsive_dialog.dart';
 import '../widgets/work_bookmark_manager.dart';
@@ -491,6 +492,18 @@ class _WorkDetailScreenState extends ConsumerState<WorkDetailScreen> {
           backgroundColor: Colors.transparent,
           elevation: 0,
           actions: [
+            IconButton(
+              icon: const Icon(Icons.playlist_add),
+              tooltip: S.of(context).addToPlaylist,
+              onPressed: () {
+                final work = _detailedWork ?? widget.work;
+                AddToPlaylistDialog.show(
+                  context: context,
+                  workId: work.id,
+                  workTitle: work.title,
+                );
+              },
+            ),
             // 下载按钮
             IconButton(
               icon: const Icon(Icons.download),

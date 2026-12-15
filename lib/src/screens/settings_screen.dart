@@ -187,7 +187,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
     return SettingsSectionList(
       children: [
-        if (Platform.isAndroid)
+        if (Platform.isAndroid || Platform.isWindows || Platform.isLinux)
           SettingsNavigationTile(
             icon: Icons.equalizer,
             title: Localizations.localeOf(context).languageCode == 'zh'

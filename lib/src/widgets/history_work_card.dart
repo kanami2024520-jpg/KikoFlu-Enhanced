@@ -362,7 +362,9 @@ class HistoryWorkCard extends ConsumerWidget {
           if (file['type'] == 'folder') return false;
           final name = file['title'] ?? file['name'] ?? '';
           final ext = name.split('.').last.toLowerCase();
-          return ['mp3', 'wav', 'flac', 'm4a', 'aac', 'ogg'].contains(ext);
+          return const [
+            'mp3', 'wav', 'flac', 'm4a', 'aac', 'ogg', 'opus', 'wma', 'm4b'
+          ].contains(ext);
         }).toList();
       }
 
@@ -405,7 +407,9 @@ class HistoryWorkCard extends ConsumerWidget {
           } else {
             final name = file['title'] ?? file['name'] ?? '';
             final ext = name.split('.').last.toLowerCase();
-            if (['mp3', 'wav', 'flac', 'm4a', 'aac', 'ogg'].contains(ext)) {
+            if (const [
+              'mp3', 'wav', 'flac', 'm4a', 'aac', 'ogg', 'opus', 'wma', 'm4b'
+            ].contains(ext)) {
               result.add(file);
             }
           }
@@ -463,7 +467,29 @@ class HistoryWorkCard extends ConsumerWidget {
     var index = queue.startIndex;
 
     if (tracks.isEmpty && record.lastTrack != null) {
-      tracks = [record.lastTrack!];
+      final fallback = record.lastTrack!;
+      var fallbackUrl = fallback.url;
+      if (!fallbackUrl.startsWith('http://') &&
+          !fallbackUrl.startsWith('https://') &&
+          !fallbackUrl.startsWith('file://') &&
+          host.isNotEmpty) {
+        var normalizedUrl = host;
+        if (!normalizedUrl.startsWith('http://') &&
+            !normalizedUrl.startsWith('https://')) {
+          normalizedUrl = 'https://$normalizedUrl';
+        }
+        final path = fallbackUrl.isNotEmpty
+            ? (fallbackUrl.startsWith('/') ? fallbackUrl : '/$fallbackUrl')
+            : (fallback.hash != null && fallback.hash!.isNotEmpty
+                ? '/api/media/stream/${fallback.hash}'
+                : '');
+        if (path.isNotEmpty) {
+          fallbackUrl = token.isNotEmpty
+              ? '$normalizedUrl$path${path.contains('?') ? '&' : '?'}token=$token'
+              : '$normalizedUrl$path';
+        }
+      }
+      tracks = [fallback.copyWith(url: fallbackUrl)];
       index = 0;
     }
 

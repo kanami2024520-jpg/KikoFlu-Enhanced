@@ -28,6 +28,7 @@ import '../utils/file_tree_utils.dart';
 import '../utils/snackbar_util.dart';
 import '../utils/string_utils.dart';
 import 'file_tree_actions.dart';
+import 'file_info_capsules.dart';
 import 'file_tree_view.dart';
 import 'file_explorer_tree_panel.dart';
 import 'image_gallery_screen.dart';
@@ -642,7 +643,7 @@ class _FileExplorerWidgetState extends ConsumerState<FileExplorerWidget> {
       onToggleFolder: _toggleFolder,
       onFileTap: _handleFileTap,
       displayNameFor: _getDisplayName,
-      metadataBuilder: _buildFileMetadata,
+      badgesBuilder: _buildFileBadges,
       trailingBuilder: _buildFileActions,
       downloadedFiles: _downloadedFiles,
       audioWithLibrarySubtitles: _audioWithLibrarySubtitles,
@@ -651,21 +652,18 @@ class _FileExplorerWidgetState extends ConsumerState<FileExplorerWidget> {
     );
   }
 
-  Widget? _buildFileMetadata(BuildContext context, FileTreeEntry entry) {
+  Widget? _buildFileBadges(BuildContext context, FileTreeEntry entry) {
+    if (entry.isFolder) return null;
     final item = entry.item;
+    final rawSize = FileTreeUtils.property(item, 'size');
+    final sizeBytes = rawSize is num ? rawSize.toInt() : null;
+    final isMedia =
+        FileIconUtils.isAudioFile(item) || FileIconUtils.isVideoFile(item);
     final duration = FileTreeUtils.property(item, 'duration');
-    if (duration == null) return null;
-
-    if (!FileIconUtils.isAudioFile(item) && !FileIconUtils.isVideoFile(item)) {
-      return null;
-    }
-
-    final durationText = formatDurationSeconds(duration, padHours: false);
-    if (durationText.isEmpty) return null;
-
-    return Text(
-      durationText,
-      style: TextStyle(fontSize: 11, color: Colors.grey[600]),
+    return FileInfoCapsules(
+      sizeBytes: sizeBytes,
+      duration: duration,
+      isMedia: isMedia,
     );
   }
 

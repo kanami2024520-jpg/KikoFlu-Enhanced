@@ -13,6 +13,7 @@ import '../widgets/playlist_edit_dialog.dart';
 import '../widgets/playlist_metadata_section.dart';
 import '../widgets/scrollable_appbar.dart';
 import '../utils/snackbar_util.dart';
+import '../utils/server_utils.dart';
 import '../screens/work_detail_screen.dart';
 import '../widgets/privacy_blur_cover.dart';
 import '../widgets/enhanced_work_card.dart';
@@ -63,7 +64,8 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
 
     final authState = ref.read(authProvider);
     final currentUserName = authState.currentUser?.name ?? '';
-    final isOwner = playlist.userName == currentUserName;
+    final isOwner = !ServerUtils.isOfficialServer(authState.host) ||
+        playlist.userName == currentUserName;
 
     // 系统播放列表不能删除
     if (playlist.isSystemPlaylist && isOwner) {
@@ -147,7 +149,8 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
     // 检查权限：只有作者才能编辑
     final authState = ref.read(authProvider);
     final currentUserName = authState.currentUser?.name ?? '';
-    final isOwner = metadata.userName == currentUserName;
+    final isOwner = !ServerUtils.isOfficialServer(authState.host) ||
+        metadata.userName == currentUserName;
 
     if (!isOwner) {
       SnackBarUtil.showError(context, S.of(context).onlyOwnerCanEdit);
@@ -395,7 +398,8 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
     ));
     final notifier =
         ref.read(playlistDetailProvider(widget.playlistId).notifier);
-    final isOwner = state.metadata?.userName == auth.userName;
+    final isOwner = !ServerUtils.isOfficialServer(auth.host) ||
+        state.metadata?.userName == auth.userName;
     final layoutType = ref.watch(playlistDisplayProvider);
     final isMasonry = layoutType == PlaylistLayoutType.masonry;
     final isLandscape =
@@ -516,7 +520,10 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
     return SliverToBoxAdapter(
       child: PlaylistMetadataSection(
         metadata: metadata,
-        isOwner: metadata.userName == currentUserName,
+        isOwner: !ServerUtils.isOfficialServer(
+              ref.read(authProvider).host,
+            ) ||
+            metadata.userName == currentUserName,
         isMasonry: isMasonry,
         onToggleLayout: () =>
             ref.read(playlistDisplayProvider.notifier).toggleLayout(),

@@ -16,6 +16,15 @@ void main() {
       },
     );
 
+    test('uses a hidden title bar when requested', () {
+      final options = createDesktopWindowOptions(
+        isWindows: false,
+        hideTitleBar: true,
+      );
+
+      expect(options.titleBarStyle, TitleBarStyle.hidden);
+    });
+
     test('preserves transparent backgrounds on other desktop platforms', () {
       final options = createDesktopWindowOptions(isWindows: false);
 

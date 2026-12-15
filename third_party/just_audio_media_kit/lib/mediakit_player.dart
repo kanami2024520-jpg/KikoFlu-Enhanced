@@ -8,6 +8,7 @@ import 'package:logging/logging.dart';
 import 'package:media_kit/media_kit.dart';
 import 'src/pending_load.dart';
 import 'src/set_property.dart';
+import 'src/kiko_mpv_dsp.dart';
 
 /// An [AudioPlayerPlatform] which wraps `package:media_kit`'s [Player]
 class MediaKitPlayer extends AudioPlayerPlatform {
@@ -38,6 +39,8 @@ class MediaKitPlayer extends AudioPlayerPlatform {
   int? _errorCode;
   String? _errorMessage;
   MediaKitPendingLoad? _loadCompleter;
+  Map<String, dynamic>? _kikoDspConfig;
+  bool _kikoDspApplied = false;
 
   /// The index that's currently playing
   int _currentIndex = 0;
@@ -203,6 +206,37 @@ class MediaKitPlayer extends AudioPlayerPlatform {
     };
   }
 
+  /// Applies KikoFlu EQ / stereo-widening settings through libmpv's `af`.
+  Future<void> setKikoDsp(Map<String, dynamic> config) async {
+    _kikoDspConfig = Map<String, dynamic>.from(config);
+    await _applyKikoDsp();
+  }
+
+  Future<Map<String, dynamic>> getKikoDspStatus() async {
+    return {
+      'supported': true,
+      'enabled': _kikoDspConfig?['enabled'] == true && _kikoDspApplied,
+      'applied': _kikoDspApplied,
+      'engine': 'libmpv',
+    };
+  }
+
+  Future<void> _applyKikoDsp() async {
+    await _readyCompleter.future;
+    final platform = _player.platform;
+    if (platform is! NativePlayer) return;
+    final config = _kikoDspConfig;
+    final chain = config == null
+        ? ''
+        : buildKikoMpvAudioFilter(config);
+    try {
+      platform.setProperty('af', chain);
+      _kikoDspApplied = chain.isNotEmpty;
+    } catch (_) {
+      _kikoDspApplied = false;
+    }
+  }
+
   @override
   Stream<PlaybackEventMessage> get playbackEventMessageStream =>
       _eventController.stream;
@@ -257,6 +291,9 @@ class MediaKitPlayer extends AudioPlayerPlatform {
       await _player.open(playable, play: _playing);
     }
     _mediaOpened = true;
+    if (_kikoDspConfig != null) {
+      await _applyKikoDsp();
+    }
 
     if (request.initialPosition != null) {
       _setPosition = _position = request.initialPosition!;

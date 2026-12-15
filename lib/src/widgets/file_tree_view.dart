@@ -20,6 +20,10 @@ typedef FileTreeTrailingBuilder = Widget? Function(
   BuildContext context,
   FileTreeEntry entry,
 );
+typedef FileTreeBadgesBuilder = Widget? Function(
+  BuildContext context,
+  FileTreeEntry entry,
+);
 
 class FileTreeEntry {
   const FileTreeEntry({
@@ -54,6 +58,7 @@ class FileTreeView extends StatelessWidget {
     required this.onFileTap,
     this.displayNameFor,
     this.metadataBuilder,
+    this.badgesBuilder,
     this.trailingBuilder,
     this.downloadedFiles = const {},
     this.audioWithLibrarySubtitles = const {},
@@ -67,6 +72,7 @@ class FileTreeView extends StatelessWidget {
   final FileTreeItemTap onFileTap;
   final FileTreeDisplayNameBuilder? displayNameFor;
   final FileTreeMetadataBuilder? metadataBuilder;
+  final FileTreeBadgesBuilder? badgesBuilder;
   final FileTreeTrailingBuilder? trailingBuilder;
   final Map<String, bool> downloadedFiles;
   final Set<String> audioWithLibrarySubtitles;
@@ -109,6 +115,7 @@ class FileTreeView extends StatelessWidget {
       widgets.add(_FileTreeRow(
         entry: entry,
         metadata: metadataBuilder?.call(context, entry),
+        badges: badgesBuilder?.call(context, entry),
         trailing: trailingBuilder?.call(context, entry),
         downloaded: _isDownloaded(entry),
         showDownloadedBadge: showDownloadedBadge,
@@ -148,6 +155,7 @@ class _FileTreeRow extends StatelessWidget {
   const _FileTreeRow({
     required this.entry,
     required this.metadata,
+    required this.badges,
     required this.trailing,
     required this.downloaded,
     required this.showDownloadedBadge,
@@ -159,6 +167,7 @@ class _FileTreeRow extends StatelessWidget {
 
   final FileTreeEntry entry;
   final Widget? metadata;
+  final Widget? badges;
   final Widget? trailing;
   final bool downloaded;
   final bool showDownloadedBadge;
@@ -228,6 +237,10 @@ class _FileTreeRow extends StatelessWidget {
                 ),
               ),
             ),
+            if (badges != null) ...[
+              badges!,
+              const SizedBox(width: 8),
+            ],
             trailing ?? _FolderCount(entry: entry),
           ],
         ),

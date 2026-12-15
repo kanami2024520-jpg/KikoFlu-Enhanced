@@ -67,15 +67,36 @@ class AudioPlaybackPlanBuilder {
       selectedFile,
       defaultValue: unknownTitle,
     );
-    final audioFiles = FileTreeUtils.findFolderChildren(fileTree, parentPath)
-        .where((file) {
-          final video =
-              FileTreeUtils.typeOf(file) == 'video' ||
-              FileIconUtils.inferFileType(FileTreeUtils.titleOf(file)) ==
-                  'video';
-          return video ? includeVideo : FileTreeUtils.isAudio(file);
-        })
-        .toList();
+    // Build the queue from the entire work file tree (in display order),
+    // not just the selected file's folder. Works with per-track folders can
+    // then still auto-advance to the next track when one finishes.
+    final audioFiles = <dynamic>[];
+    void collectAudio(dynamic node) {
+      if (node is Map) {
+        final item = Map<String, dynamic>.from(node);
+        final video =
+            FileTreeUtils.typeOf(item) == 'video' ||
+            FileIconUtils.inferFileType(FileTreeUtils.titleOf(item)) ==
+                'video';
+        if (video) {
+          if (includeVideo) audioFiles.add(item);
+        } else if (FileTreeUtils.isAudio(item)) {
+          audioFiles.add(item);
+        }
+        final children = item['children'];
+        if (children is List) {
+          for (final child in children) {
+            collectAudio(child);
+          }
+        }
+      } else if (node is List) {
+        for (final child in node) {
+          collectAudio(child);
+        }
+      }
+    }
+
+    collectAudio(fileTree);
 
     if (!_containsSelectedFile(audioFiles, selectedFile)) {
       return AudioPlaybackPlan.selectedFileMissing(selectedTitle);

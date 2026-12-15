@@ -16,6 +16,43 @@ final settingsCacheRefreshTriggerProvider = StateProvider<int>((ref) => 0);
 /// Triggers when Subtitle Library screen should refresh (e.g., after path change).
 final subtitleLibraryRefreshTriggerProvider = StateProvider<int>((ref) => 0);
 
+/// Persisted setting for hiding the native GTK title bar (Linux).
+class WindowTitleBarNotifier extends StateNotifier<bool> {
+  static const String preferenceKey = 'hide_window_title_bar';
+
+  WindowTitleBarNotifier() : super(false) {
+    _loadPreference();
+  }
+
+  bool _changedLocally = false;
+
+  Future<void> _loadPreference() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (!mounted || _changedLocally) return;
+      state = prefs.getBool(preferenceKey) ?? false;
+    } catch (_) {
+      if (mounted && !_changedLocally) state = false;
+    }
+  }
+
+  Future<void> setHidden(bool hidden) async {
+    _changedLocally = true;
+    state = hidden;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(preferenceKey, hidden);
+    } catch (_) {
+      // Keep the in-memory setting when persistence is unavailable.
+    }
+  }
+}
+
+final hideWindowTitleBarProvider =
+    StateNotifierProvider<WindowTitleBarNotifier, bool>((ref) {
+  return WindowTitleBarNotifier();
+});
+
 /// Controls the optional liquid-glass treatment for the main navigation and
 /// the mini player. Only Apple OS versions with native Liquid Glass support
 /// enable it by default; fallback remains available as an explicit choice.

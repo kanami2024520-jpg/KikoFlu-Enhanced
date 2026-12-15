@@ -21,6 +21,7 @@ class FileExplorerTreePanel extends StatelessWidget {
     this.progressMessage,
     this.displayNameFor,
     this.metadataBuilder,
+    this.badgesBuilder,
     this.trailingBuilder,
     this.downloadedFiles = const {},
     this.audioWithLibrarySubtitles = const {},
@@ -42,6 +43,7 @@ class FileExplorerTreePanel extends StatelessWidget {
   final FileTreeItemTap onFileTap;
   final FileTreeDisplayNameBuilder? displayNameFor;
   final FileTreeMetadataBuilder? metadataBuilder;
+  final FileTreeBadgesBuilder? badgesBuilder;
   final FileTreeTrailingBuilder? trailingBuilder;
   final Map<String, bool> downloadedFiles;
   final Set<String> audioWithLibrarySubtitles;
@@ -73,6 +75,7 @@ class FileExplorerTreePanel extends StatelessWidget {
               onFileTap: onFileTap,
               displayNameFor: displayNameFor,
               metadataBuilder: metadataBuilder,
+              badgesBuilder: badgesBuilder,
               trailingBuilder: trailingBuilder,
               downloadedFiles: downloadedFiles,
               audioWithLibrarySubtitles: audioWithLibrarySubtitles,

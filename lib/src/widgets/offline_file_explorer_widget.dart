@@ -21,9 +21,11 @@ import '../services/file_delete_request_builder.dart';
 import '../providers/audio_provider.dart';
 import '../providers/lyric_provider.dart';
 import '../providers/settings_provider.dart';
+import '../utils/file_icon_utils.dart';
 import '../utils/file_tree_utils.dart';
 import '../utils/snackbar_util.dart';
 import 'file_tree_actions.dart';
+import 'file_info_capsules.dart';
 import 'file_tree_view.dart';
 import 'file_explorer_tree_panel.dart';
 import 'file_delete_confirmation_dialog.dart';
@@ -580,35 +582,38 @@ class _OfflineFileExplorerWidgetState
       onToggleFolder: _toggleFolder,
       onFileTap: _handleFileTap,
       displayNameFor: _getDisplayName,
-      metadataBuilder: _buildFileMetadata,
+      badgesBuilder: _buildFileBadges,
       trailingBuilder: _buildFileActions,
       audioWithLibrarySubtitles: _audioWithLibrarySubtitles,
     );
   }
 
-  Widget? _buildFileMetadata(BuildContext context, FileTreeEntry entry) {
+  Widget? _buildFileBadges(BuildContext context, FileTreeEntry entry) {
     if (entry.isFolder) return null;
-
+    final item = entry.item;
+    final isMedia =
+        FileIconUtils.isAudioFile(item) || FileIconUtils.isVideoFile(item);
+    final duration = FileTreeUtils.property(item, 'duration');
+    final metadataSize = FileTreeUtils.property(item, 'size');
+    if (metadataSize is int && metadataSize > 0) {
+      return FileInfoCapsules(
+        sizeBytes: metadataSize,
+        duration: duration,
+        isMedia: isMedia,
+      );
+    }
     return FutureBuilder<int?>(
       future: _fileSizeResolver.resolveOffline(
-        item: entry.item,
+        item: item,
         workId: widget.work.id,
         parentPath: entry.parentPath,
         workDirPath: _workDirPath,
       ),
-      builder: (context, snapshot) {
-        final fileSize = snapshot.hasData
-            ? FileSizeResolver.formatBytes(snapshot.data)
-            : '';
-        if (fileSize.isEmpty) {
-          return const SizedBox.shrink();
-        }
-
-        return Text(
-          fileSize,
-          style: TextStyle(fontSize: 11, color: Colors.grey[600]),
-        );
-      },
+      builder: (context, snapshot) => FileInfoCapsules(
+        sizeBytes: snapshot.hasData ? snapshot.data : null,
+        duration: duration,
+        isMedia: isMedia,
+      ),
     );
   }
 

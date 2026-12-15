@@ -39,7 +39,9 @@ import 'src/providers/auth_provider.dart';
 import 'src/providers/locale_provider.dart';
 import 'src/providers/theme_provider.dart';
 import 'src/providers/update_provider.dart';
+import 'src/providers/settings_provider.dart';
 import 'src/utils/desktop_window_options.dart';
+import 'src/utils/desktop_scroll_behavior.dart';
 import 'src/utils/global_keys.dart';
 import 'src/utils/system_ui_style.dart';
 import 'src/widgets/screen_awake_observer.dart';
@@ -298,8 +300,19 @@ void main(List<String> args) async {
   if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
     await windowManager.ensureInitialized();
 
+    var hideTitleBar = false;
+    if (Platform.isLinux) {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        hideTitleBar =
+            prefs.getBool(WindowTitleBarNotifier.preferenceKey) ?? false;
+      } catch (_) {
+        hideTitleBar = false;
+      }
+    }
     final windowOptions = createDesktopWindowOptions(
       isWindows: Platform.isWindows,
+      hideTitleBar: hideTitleBar,
     );
 
     windowManager.waitUntilReadyToShow(windowOptions, () async {
@@ -502,6 +515,17 @@ class _KikoeruAppState extends ConsumerState<KikoeruApp>
     final locale = ref.watch(localeProvider);
     final effectiveLocale =
         locale ?? WidgetsBinding.instance.platformDispatcher.locale;
+    final hideTitleBar = ref.watch(hideWindowTitleBarProvider);
+    if (Platform.isLinux) {
+      ref.listen<bool>(hideWindowTitleBarProvider, (previous, next) {
+        if (previous == next) return;
+        unawaited(
+          windowManager.setTitleBarStyle(
+            next ? TitleBarStyle.hidden : TitleBarStyle.normal,
+          ),
+        );
+      });
+    }
 
     return DynamicColorBuilder(
       builder: (ColorScheme? lightDynamic, ColorScheme? darkDynamic) {
@@ -532,6 +556,40 @@ class _KikoeruAppState extends ConsumerState<KikoeruApp>
           scaffoldMessengerKey: rootScaffoldMessengerKey,
           title: 'Kikoeru',
           debugShowCheckedModeBanner: false,
+          scrollBehavior: const KikoScrollBehavior(),
+          builder: (context, child) {
+            if (!Platform.isLinux || !hideTitleBar || child == null) {
+              return child ?? const SizedBox.shrink();
+            }
+            return Stack(
+              children: [
+                child,
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  height: 8,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.translucent,
+                    onPanStart: (_) {
+                      unawaited(windowManager.startDragging());
+                    },
+                    onDoubleTap: () async {
+                      if (await windowManager.isMaximized()) {
+                        await windowManager.unmaximize();
+                      } else {
+                        await windowManager.maximize();
+                      }
+                    },
+                    child: const MouseRegion(
+                      cursor: SystemMouseCursors.move,
+                      child: SizedBox.expand(),
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
           localizationsDelegates: S.localizationsDelegates,
           supportedLocales: S.supportedLocales,
           locale: locale,

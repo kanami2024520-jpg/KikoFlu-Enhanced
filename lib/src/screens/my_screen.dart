@@ -76,7 +76,7 @@ class _MyScreenState extends ConsumerState<MyScreen>
       widget: HistoryScreen(topInset: contentTop),
     ));
 
-    if (settings.showPlaylists && isOfficialServer) {
+    if (settings.showPlaylists) {
       tabs.add(_TabInfo(
         title: S.of(context).playlists,
         icon: Icons.playlist_play,

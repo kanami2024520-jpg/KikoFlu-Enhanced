@@ -209,7 +209,8 @@ class PlaylistDetailNotifier extends StateNotifier<PlaylistDetailState> {
     }
 
     final playlist = state.metadata!;
-    final isOwner = playlist.userName == currentUserName;
+    final isOwner =
+        !_apiService.isOfficialServer || playlist.userName == currentUserName;
 
     try {
       if (isOwner) {

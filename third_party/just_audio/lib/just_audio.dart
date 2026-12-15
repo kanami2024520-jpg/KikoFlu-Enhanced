@@ -106,15 +106,38 @@ class AudioPlayer {
   Map<String, dynamic>? _kikoDspConfig;
   Future<void> setKikoDsp(Map<String, dynamic> config) async {
     _kikoDspConfig = Map<String, dynamic>.from(config);
-    if (!_isAndroid() || _disposed) return;
-    if (_platformValue != null && _platformValue is! _IdleAudioPlayer) {
-      await MethodChannel('com.ryanheise.just_audio.methods.$_id').invokeMethod('kikoSetDsp', {'config': _kikoDspConfig});
+    if (_disposed) return;
+    if (_isAndroid()) {
+      if (_platformValue != null && _platformValue is! _IdleAudioPlayer) {
+        await MethodChannel('com.ryanheise.just_audio.methods.$_id').invokeMethod('kikoSetDsp', {'config': _kikoDspConfig});
+      }
+      return;
+    }
+    final platform = _platformValue;
+    if (platform == null || platform is _IdleAudioPlayer) return;
+    try {
+      final dynamic dynamicPlatform = platform;
+      await dynamicPlatform.setKikoDsp(_kikoDspConfig);
+    } catch (_) {
+      // Platform does not implement desktop DSP.
     }
   }
   Future<Map<String, dynamic>> getKikoDspStatus() async {
-    if (!_isAndroid() || _disposed || _platformValue is _IdleAudioPlayer || _platformValue == null) return {};
-    final data = await MethodChannel('com.ryanheise.just_audio.methods.$_id').invokeMapMethod<String, dynamic>('kikoDspStatus');
-    return data ?? {};
+    if (_disposed) return {};
+    if (_isAndroid()) {
+      if (_platformValue is _IdleAudioPlayer || _platformValue == null) return {};
+      final data = await MethodChannel('com.ryanheise.just_audio.methods.$_id').invokeMapMethod<String, dynamic>('kikoDspStatus');
+      return data ?? {};
+    }
+    final platform = _platformValue;
+    if (platform == null || platform is _IdleAudioPlayer) return {};
+    try {
+      final dynamic dynamicPlatform = platform;
+      final data = await dynamicPlatform.getKikoDspStatus();
+      return data is Map ? Map<String, dynamic>.from(data) : {};
+    } catch (_) {
+      return {};
+    }
   }
   Future<Map<String, dynamic>> getKikoVideoStatus() async {
     if (!_isAndroid() || _disposed || _platformValue is _IdleAudioPlayer || _platformValue == null) return {};
@@ -1450,8 +1473,17 @@ class AudioPlayer {
       if (checkInterruption()) return platform;
 
       _platformValue = platform;
-      if (active && _isAndroid() && _kikoDspConfig != null) {
-        await MethodChannel('com.ryanheise.just_audio.methods.$_id').invokeMethod('kikoSetDsp', {'config': _kikoDspConfig});
+      if (active && _kikoDspConfig != null) {
+        if (_isAndroid()) {
+          await MethodChannel('com.ryanheise.just_audio.methods.$_id').invokeMethod('kikoSetDsp', {'config': _kikoDspConfig});
+        } else if (platform is! _IdleAudioPlayer) {
+          try {
+            final dynamic dynamicPlatform = platform;
+            await dynamicPlatform.setKikoDsp(_kikoDspConfig);
+          } catch (_) {
+            // Platform does not implement desktop DSP.
+          }
+        }
       }
 
       if (active) {

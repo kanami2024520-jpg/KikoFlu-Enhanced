@@ -203,7 +203,8 @@ class _AudioEffectsScreenState extends ConsumerState<AudioEffectsScreen> {
                       'Effects unavailable for this audio format',
                     )
                   : (_status['enabled'] == true &&
-                        (_status['processedFrames'] as num? ?? 0) > 0)
+                        ((_status['processedFrames'] as num? ?? 0) > 0 ||
+                            _status['applied'] == true))
                   ? t('音效正在处理', 'Audio effects active')
                   : t('播放后应用音效', 'Effects apply during playback'));
     return Scaffold(

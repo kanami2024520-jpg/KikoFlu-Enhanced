@@ -91,8 +91,47 @@ class Playlist extends Equatable {
     this.mainCoverUrl = '',
   });
 
-  factory Playlist.fromJson(Map<String, dynamic> json) =>
-      _$PlaylistFromJson(json);
+  factory Playlist.fromJson(Map<String, dynamic> json) {
+    // New self-hosted backend REST shape: numeric id, workCount,
+    // coverWorkId/coverType/coverVersion, no privacy or system playlists.
+    if (json.containsKey('workCount') ||
+        json.containsKey('coverType') ||
+        json['id'] is num) {
+      final id = json['id'].toString();
+      final coverType = json['coverType']?.toString();
+      final coverWorkId = (json['coverWorkId'] as num?)?.toInt();
+      final coverVersion = json['coverVersion']?.toString();
+      var coverUrl = '';
+      if (coverType == 'work' && coverWorkId != null) {
+        coverUrl = '/api/cover/$coverWorkId';
+      } else if (coverType == 'custom') {
+        coverUrl = '/api/playlists/$id/cover';
+      }
+      return Playlist(
+        id: id,
+        userName: json['userName']?.toString() ??
+            json['user_name']?.toString() ??
+            '',
+        privacy: (json['privacy'] as num?)?.toInt() ?? 0,
+        locale: json['locale']?.toString() ?? '',
+        playbackCount: (json['playbackCount'] as num?)?.toInt() ?? 0,
+        name: json['name']?.toString() ?? '',
+        description: json['description']?.toString() ?? '',
+        createdAt: json['createdAt']?.toString() ??
+            json['created_at']?.toString() ??
+            '',
+        updatedAt: json['updatedAt']?.toString() ??
+            json['updated_at']?.toString() ??
+            '',
+        worksCount: (json['workCount'] as num?)?.toInt() ??
+            (json['worksCount'] as num?)?.toInt() ??
+            0,
+        latestWorkID: coverWorkId,
+        mainCoverUrl: coverUrl,
+      );
+    }
+    return _$PlaylistFromJson(json);
+  }
 
   Map<String, dynamic> toJson() => _$PlaylistToJson(this);
 

@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:window_manager/window_manager.dart';
 
-WindowOptions createDesktopWindowOptions({required bool isWindows}) {
+WindowOptions createDesktopWindowOptions({
+  required bool isWindows,
+  bool hideTitleBar = false,
+}) {
   return WindowOptions(
     size: const Size(1280, 720),
     minimumSize: const Size(350, 600),
@@ -10,6 +13,6 @@ WindowOptions createDesktopWindowOptions({required bool isWindows}) {
     // into the title bar. Leave the normal Windows frame under DWM control.
     backgroundColor: isWindows ? null : Colors.transparent,
     skipTaskbar: false,
-    titleBarStyle: TitleBarStyle.normal,
+    titleBarStyle: hideTitleBar ? TitleBarStyle.hidden : TitleBarStyle.normal,
   );
 }

@@ -4,6 +4,7 @@ import '../../l10n/app_localizations.dart';
 import '../providers/playlists_provider.dart';
 import '../providers/auth_provider.dart';
 import '../utils/l10n_extensions.dart';
+import '../utils/server_utils.dart';
 import '../widgets/playlist_card.dart';
 import '../widgets/virtualized_sliver_collection.dart';
 import '../utils/scroll_optimization.dart';
@@ -54,6 +55,8 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen>
     final linkController = TextEditingController();
     PlaylistPrivacy selectedPrivacy = PlaylistPrivacy.private;
     bool isCreateMode = true; // true: 创建模式, false: 添加链接模式
+    final isOfficial =
+        ServerUtils.isOfficialServer(ref.read(authProvider).host);
 
     final result = await showDialog<bool>(
       context: context,
@@ -89,7 +92,8 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen>
                       ),
                     ),
 
-                    // 模式切换
+                    // 模式切换（链接添加仅官方服务器支持）
+                    if (isOfficial)
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 24),
                       child: SegmentedButton<bool>(
@@ -138,7 +142,8 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen>
                                 ),
                                 const SizedBox(height: 16),
 
-                                // 隐私设置
+                                // 隐私设置（自建后端不支持）
+                                if (isOfficial)
                                 DropdownButtonFormField<PlaylistPrivacy>(
                                   initialValue: selectedPrivacy,
                                   decoration: InputDecoration(

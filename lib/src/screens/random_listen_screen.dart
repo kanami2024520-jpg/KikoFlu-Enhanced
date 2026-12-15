@@ -1,0 +1,374 @@
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../models/work.dart';
+import '../providers/auth_provider.dart';
+import '../providers/random_listen_provider.dart';
+import '../services/storage_service.dart';
+import 'work_detail_screen.dart';
+
+String _t(BuildContext context, String zh, String en) =>
+    Localizations.localeOf(context).languageCode == 'zh' ? zh : en;
+
+class RandomListenScreen extends ConsumerStatefulWidget {
+  const RandomListenScreen({super.key});
+
+  @override
+  ConsumerState<RandomListenScreen> createState() => _RandomListenScreenState();
+}
+
+class _RandomListenScreenState extends ConsumerState<RandomListenScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      ref.read(randomListenProvider.notifier).ensureLoaded();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = ref.watch(randomListenProvider);
+    final auth = ref.watch(authProvider.select(
+      (value) => (host: value.host ?? '', token: value.token ?? ''),
+    ));
+    final work = state.current;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(_t(context, '随心听', 'Random pick')),
+        actions: [
+          IconButton(
+            tooltip: _t(context, '垃圾桶', 'Trash'),
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const RandomListenTrashScreen()),
+              );
+            },
+            icon: Badge(
+              isLabelVisible: state.trash.isNotEmpty,
+              label: Text('${state.trash.length}'),
+              child: const Icon(Icons.delete_outline),
+            ),
+          ),
+        ],
+      ),
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 440),
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: _buildBody(context, state, work, auth.host, auth.token),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBody(
+    BuildContext context,
+    RandomListenState state,
+    Work? work,
+    String host,
+    String token,
+  ) {
+    if (work == null) {
+      if (state.isLoading) {
+        return const Center(child: CircularProgressIndicator());
+      }
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.error_outline,
+              size: 56,
+              color: Theme.of(context).colorScheme.error,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              state.error ?? _t(context, '暂时没有可抽取的作品', 'No works to pick'),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 16),
+            ElevatedButton.icon(
+              onPressed: () => ref.read(randomListenProvider.notifier).next(),
+              icon: const Icon(Icons.refresh),
+              label: Text(_t(context, '重试', 'Retry')),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final theme = Theme.of(context);
+    final tags = work.tags ?? const [];
+    final coverUrl = work.getCoverImageUrl(host, token: token);
+
+    return SingleChildScrollView(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (state.isLoading) const LinearProgressIndicator(minHeight: 3),
+          const SizedBox(height: 6),
+          Center(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: CachedNetworkImage(
+                imageUrl: coverUrl,
+                httpHeaders: StorageService.serverCookieHeaders,
+                width: 240,
+                height: 240,
+                fit: BoxFit.cover,
+                placeholder: (_, __) => Container(
+                  width: 240,
+                  height: 240,
+                  color: theme.colorScheme.surfaceContainerHighest,
+                  child: const Center(child: CircularProgressIndicator()),
+                ),
+                errorWidget: (_, __, ___) => Container(
+                  width: 240,
+                  height: 240,
+                  color: theme.colorScheme.surfaceContainerHighest,
+                  child: const Icon(Icons.music_note, size: 64),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 18),
+          Card(
+            margin: EdgeInsets.zero,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    work.displayId,
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: theme.colorScheme.primary,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    work.title,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  if ((work.name ?? '').isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      work.name!,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                  if (tags.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: tags
+                          .take(6)
+                          .map((tag) => Chip(
+                                label: Text(tag.name),
+                                visualDensity: VisualDensity.compact,
+                                materialTapTargetSize:
+                                    MaterialTapTargetSize.shrinkWrap,
+                              ))
+                          .toList(),
+                    ),
+                  ],
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 14,
+                    runSpacing: 4,
+                    children: [
+                      if (work.rateAverage != null)
+                        Text(
+                          '★ ${work.rateAverage!.toStringAsFixed(2)}',
+                          style: theme.textTheme.bodySmall,
+                        ),
+                      if (work.release != null)
+                        Text(work.release!, style: theme.textTheme.bodySmall),
+                      if (work.dlCount != null)
+                        Text(
+                          _t(context, '销量 ${work.dlCount}', 'Sales ${work.dlCount}'),
+                          style: theme.textTheme.bodySmall,
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: state.isLoading
+                      ? null
+                      : () => ref.read(randomListenProvider.notifier).next(),
+                  icon: const Icon(Icons.refresh),
+                  label: Text(_t(context, '下一个', 'Next')),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => WorkDetailScreen(work: work),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.check_circle_outline),
+                  label: Text(_t(context, '就它了', 'Pick')),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: theme.colorScheme.error,
+                  ),
+                  onPressed: () async {
+                    final trashed = await ref
+                        .read(randomListenProvider.notifier)
+                        .moveCurrentToTrash();
+                    if (trashed == null || !mounted) return;
+                    final messenger = ScaffoldMessenger.of(context);
+                    messenger.hideCurrentSnackBar();
+                    messenger.showSnackBar(
+                      SnackBar(
+                        content: Text(_t(context, '已丢进随心听垃圾桶', 'Moved to trash')),
+                        action: SnackBarAction(
+                          label: _t(context, '撤销', 'Undo'),
+                          onPressed: () => ref
+                              .read(randomListenProvider.notifier)
+                              .restoreWork(trashed),
+                        ),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.delete_outline),
+                  label: Text(_t(context, '垃圾桶', 'Trash')),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class RandomListenTrashScreen extends ConsumerStatefulWidget {
+  const RandomListenTrashScreen({super.key});
+
+  @override
+  ConsumerState<RandomListenTrashScreen> createState() =>
+      _RandomListenTrashScreenState();
+}
+
+class _RandomListenTrashScreenState
+    extends ConsumerState<RandomListenTrashScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      ref.read(randomListenProvider.notifier).ensureLoaded();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = ref.watch(randomListenProvider);
+    final auth = ref.watch(authProvider.select(
+      (value) => (host: value.host ?? '', token: value.token ?? ''),
+    ));
+    final trash = state.trash;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(_t(context, '随心听垃圾桶', 'Random pick trash')),
+        actions: [
+          if (trash.isNotEmpty)
+            TextButton(
+              onPressed: () async {
+                final confirmed = await showDialog<bool>(
+                  context: context,
+                  builder: (dialogContext) => AlertDialog(
+                    title: Text(_t(context, '清空垃圾桶？', 'Empty trash?')),
+                    content: Text(_t(context, '清空后这些作品不会恢复。', 'These works cannot be restored afterwards.')),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.of(dialogContext).pop(false),
+                        child: Text(_t(context, '取消', 'Cancel')),
+                      ),
+                      FilledButton(
+                        onPressed: () => Navigator.of(dialogContext).pop(true),
+                        child: Text(_t(context, '清空', 'Empty')),
+                      ),
+                    ],
+                  ),
+                );
+                if (confirmed == true) {
+                  await ref.read(randomListenProvider.notifier).clearTrash();
+                }
+              },
+              child: Text(_t(context, '清空', 'Empty')),
+            ),
+        ],
+      ),
+      body: trash.isEmpty
+          ? Center(child: Text(_t(context, '垃圾桶是空的', 'Trash is empty')))
+          : ListView.separated(
+              padding: const EdgeInsets.all(12),
+              itemCount: trash.length,
+              separatorBuilder: (_, __) => const SizedBox(height: 8),
+              itemBuilder: (context, index) {
+                final work = trash[index];
+                return Card(
+                  child: ListTile(
+                    leading: ClipRRect(
+                      borderRadius: BorderRadius.circular(6),
+                      child: CachedNetworkImage(
+                        imageUrl: work.getCoverImageUrl(auth.host, token: auth.token),
+                        httpHeaders: StorageService.serverCookieHeaders,
+                        width: 48,
+                        height: 48,
+                        fit: BoxFit.cover,
+                        errorWidget: (_, __, ___) => const SizedBox(
+                          width: 48,
+                          height: 48,
+                          child: Icon(Icons.music_note),
+                        ),
+                      ),
+                    ),
+                    title: Text(
+                      work.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    subtitle: Text(work.displayId),
+                    trailing: IconButton(
+                      tooltip: _t(context, '恢复', 'Restore'),
+                      icon: const Icon(Icons.restore),
+                      onPressed: () => ref
+                          .read(randomListenProvider.notifier)
+                          .restoreWork(work),
+                    ),
+                  ),
+                );
+              },
+            ),
+    );
+  }
+}

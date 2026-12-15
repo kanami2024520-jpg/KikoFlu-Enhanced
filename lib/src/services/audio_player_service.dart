@@ -662,6 +662,10 @@ class AudioPlayerService {
   Future<void> _handleTrackCompletion() async {
     if (_sessionCompleted || _handlingTrackCompletion) return;
     _handlingTrackCompletion = true;
+    _log.captureOutput(
+      '[Audio] Track completed: index=$_currentIndex/${_queue.length - 1}, '
+      'repeat=$_appLoopMode',
+    );
     try {
       if (_appLoopMode == LoopMode.one) {
         // Single track repeat - replay current track
@@ -673,6 +677,9 @@ class AudioPlayerService {
         unawaited(play());
       } else if (_currentIndex < _queue.length - 1) {
         // Has next track - play it
+        _log.captureOutput(
+          '[Audio] Auto-advancing to next track: ${_queue[_currentIndex + 1].title}',
+        );
         await _switchToIndexAndPlay(_currentIndex + 1);
       } else if (_appLoopMode == LoopMode.all && _queue.isNotEmpty) {
         // List repeat - go back to first track
@@ -905,6 +912,12 @@ class AudioPlayerService {
     final previousIndex = _currentIndex;
     _currentIndex = index;
     try {
+      // Reset just_audio's playing flag before loading the next source. After
+      // natural completion just_audio keeps `playing == true`, which makes a
+      // later play() return early on desktop backends.
+      if (_player.playing) {
+        await _player.pause();
+      }
       await _loadTrack(_queue[_currentIndex]);
       await play();
     } catch (_) {
@@ -1265,6 +1278,11 @@ class AudioPlayerService {
     }
 
     if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
+      if (dspEnabled) {
+        await _player.setKikoDsp(effects.toJson());
+      } else {
+        await _player.setKikoDsp({...effects.toJson(), 'enabled': false});
+      }
       final effectiveVolume =
           _userVolume * AudioGainSettings.linearMultiplier(gainDecibels);
       await _player.setVolume(effectiveVolume);

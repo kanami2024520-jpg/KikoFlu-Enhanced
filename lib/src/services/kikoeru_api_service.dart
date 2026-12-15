@@ -396,6 +396,37 @@ class KikoeruApiService {
     };
   }
 
+  /// Fetches a fresh batch of works in high-quality server random order.
+  ///
+  /// Used by the Random Listen feature. It bypasses the combined-page helper
+  /// so one "next" only needs one lightweight request.
+  Future<List<Work>> fetchRandomWorksForListen({int pageSize = 12}) async {
+    final seed = RandomSeed.next();
+    final queryParams = <String, dynamic>{
+      'page': 1,
+      'pageSize': pageSize,
+      'order': 'random',
+      'sort': 'desc',
+      'seed': seed,
+      if (_isOfficialServer) 'subtitle': _subtitle else 'lyric': '',
+    };
+    try {
+      final response = await _dio.get(
+        '/api/works',
+        queryParameters: queryParams,
+      );
+      final data = response.data as Map<String, dynamic>;
+      final raw = data['works'];
+      if (raw is! List) return const [];
+      return raw
+          .whereType<Map>()
+          .map((item) => Work.fromJson(Map<String, dynamic>.from(item)))
+          .toList();
+    } catch (e) {
+      throw KikoeruApiException('Failed to get random works', e);
+    }
+  }
+
   // Authentication APIs
   Future<Map<String, dynamic>> login(
     String username,
@@ -1821,6 +1852,21 @@ class KikoeruApiService {
     String filterBy = 'all',
   }) async {
     try {
+      if (!_isOfficialServer) {
+        final response = await _dio.get('/api/playlists');
+        final data = response.data;
+        final playlists = data is Map
+            ? (data['playlists'] as List? ?? const [])
+            : (data is List ? data : const []);
+        return {
+          'playlists': playlists,
+          'pagination': {
+            'currentPage': 1,
+            'pageSize': playlists.isEmpty ? 1 : playlists.length,
+            'totalCount': playlists.length,
+          },
+        };
+      }
       final response = await _dio.get(
         '/api/playlist/get-playlists',
         queryParameters: {
@@ -1860,6 +1906,16 @@ class KikoeruApiService {
         data['description'] = description;
       }
 
+      if (!_isOfficialServer) {
+        final restData = <String, dynamic>{
+          'name': name,
+          'description': description ?? '',
+        };
+        final response = await _dio.post('/api/playlists', data: restData);
+        return response.data is Map
+            ? Map<String, dynamic>.from(response.data as Map)
+            : <String, dynamic>{};
+      }
       final response = await _dio.post(
         '/api/playlist/create-playlist',
         data: data,
@@ -1899,6 +1955,13 @@ class KikoeruApiService {
   /// 删除自己创建的播放列表
   Future<Map<String, dynamic>> deletePlaylist(String playlistId) async {
     try {
+      if (!_isOfficialServer) {
+        final id = int.tryParse(playlistId) ?? playlistId;
+        final response = await _dio.delete('/api/playlists/$id');
+        return response.data is Map
+            ? Map<String, dynamic>.from(response.data as Map)
+            : <String, dynamic>{};
+      }
       final response = await _dio.post(
         '/api/playlist/delete-playlist',
         data: {'id': playlistId},
@@ -1917,6 +1980,20 @@ class KikoeruApiService {
     required String description,
   }) async {
     try {
+      if (!_isOfficialServer) {
+        final numericId = int.tryParse(id) ?? id;
+        final response = await _dio.put(
+          '/api/playlists/$numericId',
+          data: {'name': name, 'description': description},
+        );
+        final data = response.data;
+        if (data is Map && data['playlist'] is Map) {
+          return Map<String, dynamic>.from(data['playlist'] as Map);
+        }
+        return data is Map
+            ? Map<String, dynamic>.from(data)
+            : <String, dynamic>{};
+      }
       final response = await _dio.post(
         '/api/playlist/edit-playlist-metadata',
         data: {
@@ -1940,6 +2017,21 @@ class KikoeruApiService {
     required List<String> works,
   }) async {
     try {
+      if (!_isOfficialServer) {
+        final numericId = int.tryParse(playlistId) ?? playlistId;
+        final workIds = works
+            .map((value) =>
+                int.tryParse(value.replaceAll(RegExp(r'[^0-9]'), '')))
+            .whereType<int>()
+            .toList();
+        final response = await _dio.post(
+          '/api/playlists/$numericId/works',
+          data: {'workIds': workIds},
+        );
+        return response.data is Map
+            ? Map<String, dynamic>.from(response.data as Map)
+            : <String, dynamic>{};
+      }
       final response = await _dio.post(
         '/api/playlist/add-works-to-playlist',
         data: {'id': playlistId, 'works': works},
@@ -1956,6 +2048,18 @@ class KikoeruApiService {
     required List<int> works,
   }) async {
     try {
+      if (!_isOfficialServer) {
+        final numericId = int.tryParse(playlistId) ?? playlistId;
+        var removed = 0;
+        for (final workId in works) {
+          final response = await _dio.delete(
+            '/api/playlists/$numericId/works/$workId',
+          );
+          final data = response.data;
+          if (data is Map && data['removed'] == true) removed++;
+        }
+        return {'removed': removed};
+      }
       final response = await _dio.post(
         '/api/playlist/remove-works-from-playlist',
         data: {'id': playlistId, 'works': works},
@@ -1969,6 +2073,17 @@ class KikoeruApiService {
   /// 获取播放列表元数据
   Future<Map<String, dynamic>> getPlaylistMetadata(String playlistId) async {
     try {
+      if (!_isOfficialServer) {
+        final numericId = int.tryParse(playlistId) ?? playlistId;
+        final response = await _dio.get('/api/playlists/$numericId');
+        final data = response.data;
+        if (data is Map && data['playlist'] is Map) {
+          return Map<String, dynamic>.from(data['playlist'] as Map);
+        }
+        return data is Map
+            ? Map<String, dynamic>.from(data)
+            : <String, dynamic>{};
+      }
       final response = await _dio.get(
         '/api/playlist/get-playlist-metadata',
         queryParameters: {'id': playlistId},
@@ -1986,6 +2101,25 @@ class KikoeruApiService {
     int pageSize = 12,
   }) async {
     try {
+      if (!_isOfficialServer) {
+        final numericId = int.tryParse(playlistId) ?? playlistId;
+        final response = await _dio.get('/api/playlists/$numericId');
+        final data = response.data;
+        final allWorks = data is Map && data['works'] is List
+            ? List<dynamic>.from(data['works'] as List)
+            : <dynamic>[];
+        final total = allWorks.length;
+        final start = ((page - 1) * pageSize).clamp(0, total);
+        final end = (start + pageSize).clamp(0, total);
+        return {
+          'works': allWorks.sublist(start, end),
+          'pagination': {
+            'currentPage': page,
+            'pageSize': pageSize,
+            'totalCount': total,
+          },
+        };
+      }
       final response = await _dio.get(
         '/api/playlist/get-playlist-works',
         queryParameters: {'id': playlistId, 'page': page, 'pageSize': pageSize},

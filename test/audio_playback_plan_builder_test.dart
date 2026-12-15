@@ -35,8 +35,7 @@ const _work = Work(
 );
 
 void main() {
-  test('returns missing when selected file is outside the parent directory',
-      () async {
+  test('queues audio across folders in the whole work', () async {
     final fileTree = [
       folderItem('Disc 1', [audioItem('track01.mp3', hash: 'h1')]),
       folderItem('Disc 2', [audioItem('track02.mp3', hash: 'h2')]),
@@ -46,13 +45,33 @@ void main() {
       fileTree: fileTree,
       parentPath: 'Disc 1',
       selectedFile: audioItem('track02.mp3', hash: 'h2'),
+      resolveUrl: (file) async => 'file://${file['title']}',
+      work: _work,
+      unknownTitle: 'Unknown',
+    );
+
+    expect(plan.status, AudioPlaybackPlanStatus.ready);
+    expect(plan.selectedTitle, 'track02.mp3');
+    expect(plan.queue!.tracks.map((t) => t.hash), ['h1', 'h2']);
+    expect(plan.queue!.startIndex, 1);
+  });
+
+  test('returns missing when selected file is not in the work tree', () async {
+    final fileTree = [
+      folderItem('Disc 1', [audioItem('track01.mp3', hash: 'h1')]),
+    ];
+
+    final plan = await const AudioPlaybackPlanBuilder().build(
+      fileTree: fileTree,
+      parentPath: 'Disc 1',
+      selectedFile: audioItem('missing.mp3', hash: 'h-missing'),
       resolveUrl: (_) async => 'file://ok',
       work: _work,
       unknownTitle: 'Unknown',
     );
 
     expect(plan.status, AudioPlaybackPlanStatus.selectedFileMissing);
-    expect(plan.selectedTitle, 'track02.mp3');
+    expect(plan.selectedTitle, 'missing.mp3');
     expect(plan.queue, isNull);
   });
 

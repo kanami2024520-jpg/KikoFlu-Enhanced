@@ -195,7 +195,8 @@ class PlaylistsNotifier extends StateNotifier<PlaylistsState> {
   ) async {
     try {
       // 判断是否为当前用户创建的播放列表
-      final isOwner = playlist.userName == currentUserName;
+      final isOwner =
+          !_apiService.isOfficialServer || playlist.userName == currentUserName;
 
       if (isOwner) {
         // 如果是系统播放列表，不允许删除

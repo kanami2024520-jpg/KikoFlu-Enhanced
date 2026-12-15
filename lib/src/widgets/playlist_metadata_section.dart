@@ -55,14 +55,17 @@ class PlaylistMetadataSection extends StatelessWidget {
                                 fontWeight: FontWeight.w600,
                               ),
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      metadata.userName,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            color:
-                                Theme.of(context).colorScheme.onSurfaceVariant,
-                          ),
-                    ),
+                    if (metadata.userName.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        metadata.userName,
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant,
+                            ),
+                      ),
+                    ],
                   ],
                 ),
               ),
