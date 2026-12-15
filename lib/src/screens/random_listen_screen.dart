@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -55,14 +57,32 @@ class _RandomListenScreenState extends ConsumerState<RandomListenScreen> {
         ],
       ),
       body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 440),
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: _buildBody(context, state, work, auth.host, auth.token),
-            ),
-          ),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final availableWidth = math.max(0.0, constraints.maxWidth - 40);
+            final panelWidth = availableWidth.clamp(240.0, 560.0).toDouble();
+            final availableHeight = math.max(0.0, constraints.maxHeight - 40);
+            final coverSize = math
+                .min(panelWidth * 0.72, availableHeight * 0.55)
+                .clamp(200.0, 420.0)
+                .toDouble();
+            return Center(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: panelWidth),
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: _buildBody(
+                    context,
+                    state,
+                    work,
+                    auth.host,
+                    auth.token,
+                    coverSize,
+                  ),
+                ),
+              ),
+            );
+          },
         ),
       ),
     );
@@ -74,6 +94,7 @@ class _RandomListenScreenState extends ConsumerState<RandomListenScreen> {
     Work? work,
     String host,
     String token,
+    double coverSize,
   ) {
     if (work == null) {
       if (state.isLoading) {
@@ -120,18 +141,18 @@ class _RandomListenScreenState extends ConsumerState<RandomListenScreen> {
               child: CachedNetworkImage(
                 imageUrl: coverUrl,
                 httpHeaders: StorageService.serverCookieHeaders,
-                width: 240,
-                height: 240,
+                width: coverSize,
+                height: coverSize,
                 fit: BoxFit.cover,
                 placeholder: (_, __) => Container(
-                  width: 240,
-                  height: 240,
+                  width: coverSize,
+                  height: coverSize,
                   color: theme.colorScheme.surfaceContainerHighest,
                   child: const Center(child: CircularProgressIndicator()),
                 ),
                 errorWidget: (_, __, ___) => Container(
-                  width: 240,
-                  height: 240,
+                  width: coverSize,
+                  height: coverSize,
                   color: theme.colorScheme.surfaceContainerHighest,
                   child: const Icon(Icons.music_note, size: 64),
                 ),
