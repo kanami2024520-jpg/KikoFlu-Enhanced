@@ -61,7 +61,7 @@ ImageProvider<Object> createWorkCoverImageProvider({
   final provider = CachedNetworkImageProvider(
     work.getCoverImageUrl(host, token: token),
     headers: headers ?? StorageService.serverCookieHeaders,
-    cacheKey: 'work_cover_v2_${work.id}',
+    cacheKey: 'work_cover_v3_${work.id}',
   );
   return ResizeImage.resizeIfNeeded(cacheWidth, null, provider);
 }

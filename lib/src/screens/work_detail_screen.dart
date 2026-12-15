@@ -665,7 +665,7 @@ class _WorkDetailScreenState extends ConsumerState<WorkDetailScreen> {
           layers: [
             CachedNetworkImage(
               imageUrl: coverUrl,
-              cacheKey: 'work_cover_v2_${widget.work.id}',
+              cacheKey: 'work_cover_v3_${widget.work.id}',
               fit: BoxFit.contain,
               placeholder: (context, url) => _buildCoverPlaceholder(),
               errorWidget: (context, url, error) => _buildCoverPlaceholder(),

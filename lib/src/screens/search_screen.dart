@@ -17,7 +17,8 @@ import '../widgets/global_audio_player_wrapper.dart';
 import 'search_result_screen.dart';
 
 class SearchScreen extends ConsumerStatefulWidget {
-  const SearchScreen({super.key});
+  const SearchScreen({super.key, this.embedded = false});
+  final bool embedded;
   @override
   ConsumerState<SearchScreen> createState() => _SearchScreenState();
 }
@@ -69,8 +70,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return GlobalAudioPlayerWrapper(
-      child: GestureDetector(
+    final body = GestureDetector(
         onTap: () => FocusScope.of(context).unfocus(),
         child: Scaffold(
           floatingActionButton: const DownloadFab(),
@@ -117,8 +117,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             ),
           ),
         ),
-      ),
-    );
+      );
+    if (widget.embedded) return body;
+    return GlobalAudioPlayerWrapper(child: body);
   }
 
   List<Widget> _buildSearchHistory(ThemeData theme) {

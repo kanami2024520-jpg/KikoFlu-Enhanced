@@ -16,8 +16,6 @@ import '../utils/l10n_extensions.dart';
 import '../utils/system_ui_style.dart';
 import '../utils/ui_tokens.dart';
 import '../widgets/async_state_view.dart';
-import 'search_screen.dart';
-import 'random_listen_screen.dart';
 
 class WorksScreen extends ConsumerStatefulWidget {
   const WorksScreen({super.key});
@@ -142,31 +140,7 @@ class _WorksScreenState extends ConsumerState<WorksScreen>
     });
   }
 
-  void _handleSwipe(DragEndDetails details) {
-    if (details.primaryVelocity == null) return;
-
-    final velocity = details.primaryVelocity!;
-    final worksState = ref.read(worksProvider);
-
-    // Sensitivity threshold
-    if (velocity.abs() < 500) return;
-
-    if (velocity < 0) {
-      // Swipe Left (Next Tab)
-      if (worksState.displayMode == DisplayMode.all) {
-        _changeDisplayMode(DisplayMode.popular);
-      } else if (worksState.displayMode == DisplayMode.popular) {
-        _changeDisplayMode(DisplayMode.recommended);
-      }
-    } else {
-      // Swipe Right (Previous Tab)
-      if (worksState.displayMode == DisplayMode.recommended) {
-        _changeDisplayMode(DisplayMode.popular);
-      } else if (worksState.displayMode == DisplayMode.popular) {
-        _changeDisplayMode(DisplayMode.all);
-      }
-    }
-  }
+  void _handleSwipe(DragEndDetails details) {}
 
   @override
   Widget build(BuildContext context) {
@@ -279,18 +253,6 @@ class _WorksScreenState extends ConsumerState<WorksScreen>
         isSelected: worksState.displayMode == DisplayMode.all,
         onPressed: () => _changeDisplayMode(DisplayMode.all),
       ),
-      FloatingFeedModeAction(
-        icon: Icons.local_fire_department,
-        label: S.of(context).displayModePopular,
-        isSelected: worksState.displayMode == DisplayMode.popular,
-        onPressed: () => _changeDisplayMode(DisplayMode.popular),
-      ),
-      FloatingFeedModeAction(
-        icon: Icons.auto_awesome,
-        label: S.of(context).displayModeRecommended,
-        isSelected: worksState.displayMode == DisplayMode.recommended,
-        onPressed: () => _changeDisplayMode(DisplayMode.recommended),
-      ),
     ];
   }
 
@@ -304,27 +266,9 @@ class _WorksScreenState extends ConsumerState<WorksScreen>
     );
     return [
       FloatingFeedToolAction(
-        icon: Icons.auto_awesome,
-        tooltip: Localizations.localeOf(context).languageCode == 'zh'
-            ? '随心听'
-            : 'Random pick',
-        onPressed: () => Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => const RandomListenScreen()),
-        ),
-      ),
-      FloatingFeedToolAction(
         icon: Icons.refresh,
         tooltip: S.of(context).refresh,
         onPressed: () => ref.read(worksProvider.notifier).refresh(),
-      ),
-      FloatingFeedToolAction(
-        icon: Icons.search,
-        tooltip: S.of(context).search,
-        onPressed: () => Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => const SearchScreen()),
-        ),
       ),
       FloatingFeedToolAction(
         icon: _getLayoutIcon(worksState.layoutType),

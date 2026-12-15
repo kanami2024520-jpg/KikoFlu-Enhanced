@@ -645,7 +645,7 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
                   child: CachedNetworkImage(
                     imageUrl: work.getCoverImageUrl(host, token: token),
                     httpHeaders: httpHeaders,
-                    cacheKey: 'work_cover_v2_${work.id}',
+                    cacheKey: 'work_cover_v3_${work.id}',
                     width: 56,
                     height: 56,
                     fit: BoxFit.cover,

@@ -313,13 +313,19 @@ class _EnhancedWorkCardState extends ConsumerState<EnhancedWorkCard> {
             // 信息区域 - 固定网格内裁剪，避免高度变化抖动
             Expanded(
               child: ClipRect(
-                child: SingleChildScrollView(
-                  physics: const NeverScrollableScrollPhysics(),
-                  padding: const EdgeInsets.all(6.0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
+                child: LayoutBuilder(
+                  builder: (context, constraints) => OverflowBox(
+                    alignment: Alignment.topLeft,
+                    minWidth: constraints.maxWidth,
+                    maxWidth: constraints.maxWidth,
+                    minHeight: 0,
+                    maxHeight: double.infinity,
+                    child: Padding(
+                      padding: const EdgeInsets.all(6.0),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
                       // 标题
                       Text(
                         widget.work.title,
@@ -331,7 +337,9 @@ class _EnhancedWorkCardState extends ConsumerState<EnhancedWorkCard> {
                               fontSize: titleFontSize,
                             ),
                       ),
-                    ],
+                        ],
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -416,13 +424,19 @@ class _EnhancedWorkCardState extends ConsumerState<EnhancedWorkCard> {
             // 信息区域 - 固定网格内裁剪，避免高度变化抖动
             Expanded(
               child: ClipRect(
-                child: SingleChildScrollView(
-                  physics: const NeverScrollableScrollPhysics(),
-                  padding: const EdgeInsets.all(8.0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
+                child: LayoutBuilder(
+                  builder: (context, constraints) => OverflowBox(
+                    alignment: Alignment.topLeft,
+                    minWidth: constraints.maxWidth,
+                    maxWidth: constraints.maxWidth,
+                    minHeight: 0,
+                    maxHeight: double.infinity,
+                    child: Padding(
+                      padding: const EdgeInsets.all(8.0),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
                       // 标题
                       Text(
                         widget.work.title,
@@ -517,7 +531,9 @@ class _EnhancedWorkCardState extends ConsumerState<EnhancedWorkCard> {
                       if (widget.work.tags != null && widget.work.tags!.isNotEmpty)
                         _buildTagsRow(context),
                       const SizedBox(height: 2),
-                    ],
+                        ],
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -782,7 +798,7 @@ class _EnhancedWorkCardState extends ConsumerState<EnhancedWorkCard> {
           child: CachedNetworkImage(
             imageUrl: url,
             httpHeaders: httpHeaders,
-            cacheKey: 'work_cover_v2_${widget.work.id}',
+            cacheKey: 'work_cover_v3_${widget.work.id}',
             memCacheWidth: targetWidth, // 降低解码分辨率，减少 GPU / CPU 压力
             width: double.infinity,
             height: double.infinity,

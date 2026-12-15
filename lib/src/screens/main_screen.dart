@@ -10,6 +10,8 @@ import '../widgets/main_bottom_navigation_bar.dart';
 import '../widgets/mini_player.dart';
 import '../widgets/liquid_glass_layout.dart';
 import 'works_screen.dart';
+import 'random_listen_screen.dart';
+import 'search_screen.dart';
 import 'my_screen.dart';
 import 'settings_screen.dart';
 import '../providers/settings_provider.dart';
@@ -23,7 +25,7 @@ class MainScreen extends ConsumerStatefulWidget {
 
 class _MainScreenState extends ConsumerState<MainScreen> {
   int _currentIndex = 0;
-  static const int _settingsTabIndex = 2;
+  static const int _settingsTabIndex = 4;
 
   // 使用 PageStorageBucket 来保存页面状态
   final PageStorageBucket _bucket = PageStorageBucket();
@@ -36,6 +38,8 @@ class _MainScreenState extends ConsumerState<MainScreen> {
     super.initState();
     _screens = const [
       WorksScreen(key: PageStorageKey('works_screen')),
+      RandomListenScreen(key: PageStorageKey('random_listen_screen')),
+      SearchScreen(key: PageStorageKey('search_screen'), embedded: true),
       MyScreen(key: PageStorageKey('my_screen')),
       SettingsScreen(key: PageStorageKey('settings_screen')),
     ];
@@ -52,11 +56,22 @@ class _MainScreenState extends ConsumerState<MainScreen> {
     bool showUpdateBadge,
   ) {
     final s = S.of(context);
+    final zh = Localizations.localeOf(context).languageCode == 'zh';
     return [
       NavigationDestination(
         icon: const Icon(Icons.home_outlined),
         selectedIcon: const Icon(Icons.home),
         label: s.navHome,
+      ),
+      NavigationDestination(
+        icon: const Icon(Icons.auto_awesome_outlined),
+        selectedIcon: const Icon(Icons.auto_awesome),
+        label: zh ? '随心听' : 'Random pick',
+      ),
+      NavigationDestination(
+        icon: const Icon(Icons.search_outlined),
+        selectedIcon: const Icon(Icons.search),
+        label: s.search,
       ),
       NavigationDestination(
         icon: const Icon(Icons.favorite_border),
