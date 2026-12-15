@@ -14,6 +14,12 @@ pluginManagement {
         google()
         mavenCentral()
         gradlePluginPortal()
+        // pluginManagement does not fall back to the buildscript
+        // repositories in build.gradle.kts; add the Maven repositories
+        // directly so transient 303/5xx responses from the plugin portal
+        // don't break resolution of Kotlin/Gradle plugins.
+        maven { url = uri("https://repo.maven.apache.org/maven2") }
+        maven { url = uri("https://dl.google.com/dl/android/maven2") }
     }
 }
 
