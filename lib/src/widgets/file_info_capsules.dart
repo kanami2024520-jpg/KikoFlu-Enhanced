@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../services/file_size_resolver.dart';
 import '../utils/string_utils.dart';
 
-/// Compact pills shown on the right side of a file tree row.
+/// Compact rounded-rectangle info capsules shown immediately after a file name.
 class FileInfoCapsules extends StatelessWidget {
   const FileInfoCapsules({
     super.key,
@@ -29,36 +29,50 @@ class FileInfoCapsules extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         if (sizeText.isNotEmpty)
-          _Capsule(label: sizeText, colorScheme: colorScheme),
+          _Capsule(
+            label: sizeText,
+            backgroundColor: colorScheme.primaryContainer,
+            foregroundColor: colorScheme.onPrimaryContainer,
+          ),
         if (sizeText.isNotEmpty && durationText.isNotEmpty)
-          const SizedBox(width: 6),
+          const SizedBox(width: 5),
         if (durationText.isNotEmpty)
-          _Capsule(label: durationText, colorScheme: colorScheme),
+          _Capsule(
+            label: durationText,
+            backgroundColor: colorScheme.tertiaryContainer,
+            foregroundColor: colorScheme.onTertiaryContainer,
+          ),
       ],
     );
   }
 }
 
 class _Capsule extends StatelessWidget {
-  const _Capsule({required this.label, required this.colorScheme});
+  const _Capsule({
+    required this.label,
+    required this.backgroundColor,
+    required this.foregroundColor,
+  });
 
   final String label;
-  final ColorScheme colorScheme;
+  final Color backgroundColor;
+  final Color foregroundColor;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(999),
+        color: backgroundColor,
+        borderRadius: BorderRadius.circular(7),
       ),
       child: Text(
         label,
         style: TextStyle(
-          fontSize: 11,
-          color: colorScheme.onSurfaceVariant,
-          height: 1.1,
+          fontSize: 10.5,
+          color: foregroundColor,
+          height: 1.15,
+          fontWeight: FontWeight.w500,
         ),
       ),
     );

@@ -300,22 +300,31 @@ class _FileTreeRow extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      entry.displayTitle,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w400,
-                      ),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            entry.displayTitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w400,
+                            ),
+                          ),
+                        ),
+                        if (!entry.isFolder && badges != null) ...[
+                          const SizedBox(width: 6),
+                          badges!,
+                        ],
+                      ],
                     ),
                     if (metadata != null) metadata!,
                   ],
                 ),
               ),
             ),
-            if (!entry.isFolder && badges != null) ...[
-              badges!,
-              const SizedBox(width: 8),
-            ],
             if (entry.isFolder) ...[
               _FolderCount(entry: entry),
               const SizedBox(width: 4),
@@ -324,8 +333,10 @@ class _FileTreeRow extends StatelessWidget {
                 size: 18,
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
-            ] else
+            ] else ...[
+              const SizedBox(width: 8),
               trailing ?? const SizedBox.shrink(),
+            ],
           ],
         ),
       ),
