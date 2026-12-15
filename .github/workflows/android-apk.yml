@@ -30,11 +30,17 @@ jobs:
       - name: Get dependencies
         run: flutter pub get
 
+      - name: Resolve version
+        id: version
+        run: |
+          version="$(sed -n 's/^version: //p' pubspec.yaml | tr '+' '-')"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+
       - name: Build Android APK
         run: |
           set -euo pipefail
           flutter build apk --release
-          version="$(sed -n 's/^version: //p' pubspec.yaml | tr '+' '-')"
+          version="${{ steps.version.outputs.version }}"
           mkdir -p dist
           cp build/app/outputs/flutter-apk/app-release.apk \
             "dist/KikoFlu-Enhanced-${version}.apk"
@@ -42,6 +48,6 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: KikoFlu-Enhanced-android
+          name: KikoFlu-Enhanced-android-${{ steps.version.outputs.version }}
           path: dist/*.apk
           if-no-files-found: error
