@@ -4,6 +4,7 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'dart:convert';
 import '../models/work.dart';
+import '../utils/random_seed.dart';
 import '../utils/server_utils.dart';
 import '../services/storage_service.dart';
 import 'cache_service.dart';
@@ -778,6 +779,7 @@ class KikoeruApiService {
     int? subtitle,
     List<String>? withPlaylistStatus,
   }) async {
+    final seed = RandomSeed.next();
     return _fetchCombinedPages(
       page: page,
       pageSize: pageSize,
@@ -790,7 +792,7 @@ class KikoeruApiService {
             'order': 'random',
             'sort': 'desc',
             'lyric': (subtitle ?? 0) == 1 ? 'local' : '',
-            'seed': DateTime.now().millisecondsSinceEpoch % 1000, // Random seed
+            'seed': seed,
           };
 
           final response = await _dio.get(
@@ -1011,6 +1013,7 @@ class KikoeruApiService {
         order: order,
         sort: sort,
         subtitle: subtitle,
+        seed: seed,
         includeTranslationWorks: includeTranslationWorks,
       );
     } else {
@@ -1034,6 +1037,7 @@ class KikoeruApiService {
     String? order,
     String? sort,
     int? subtitle,
+    int? seed,
     bool includeTranslationWorks = true,
   }) async {
     try {
@@ -1047,6 +1051,7 @@ class KikoeruApiService {
         'sort': sort ?? _sort,
         'subtitle': subtitle ?? _subtitle,
         'includeTranslationWorks': includeTranslationWorks,
+        if (seed != null) 'seed': seed,
       };
 
       final response = await _dio.get(

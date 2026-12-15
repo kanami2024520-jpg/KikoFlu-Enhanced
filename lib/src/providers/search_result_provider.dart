@@ -13,6 +13,7 @@ import 'subtitle_library_provider.dart';
 import '../utils/subtitle_filter.dart';
 import '../utils/paged_collection.dart';
 import '../utils/persistent_enum_preference.dart';
+import '../utils/random_seed.dart';
 
 // Layout types for search results
 enum SearchLayoutType { list, smallGrid, bigGrid }
@@ -145,6 +146,7 @@ class SearchResultNotifier extends StateNotifier<SearchResultState> {
   final KikoeruApiService _apiService;
   final Ref _ref;
   final PagedRequestGate _requestGate = PagedRequestGate();
+  int? _randomSeed;
   final _layoutPreference = PersistentEnumPreference<SearchLayoutType>(
     key: layoutPreferenceKey,
     values: SearchLayoutType.values,
@@ -172,6 +174,7 @@ class SearchResultNotifier extends StateNotifier<SearchResultState> {
     required String keyword,
     Map<String, dynamic>? searchParams,
   }) async {
+    _randomSeed = null;
     state = state.copyWith(
       keyword: keyword,
       searchParams: searchParams,
@@ -195,11 +198,22 @@ class SearchResultNotifier extends StateNotifier<SearchResultState> {
     int? targetPage,
     bool append = false,
     bool supersede = false,
+    bool reshuffle = false,
   }) async {
     final requestToken = _requestGate.begin(supersede: supersede);
     if (requestToken == null) return;
 
-    final page = targetPage ?? state.currentPage;
+    final useRandomSort = state.sortOption == SortOrder.randomSeed;
+    int? requestSeed;
+    if (useRandomSort) {
+      if (reshuffle || _randomSeed == null) {
+        _randomSeed = RandomSeed.next();
+      }
+      requestSeed = _randomSeed;
+    }
+
+    final effectiveTargetPage = useRandomSort && reshuffle ? 1 : targetPage;
+    final page = effectiveTargetPage ?? state.currentPage;
     state = state.copyWith(
       isLoading: true,
       isRefreshing: !append,
@@ -221,6 +235,7 @@ class SearchResultNotifier extends StateNotifier<SearchResultState> {
           order: state.sortOption.value,
           sort: state.sortDirection.value,
           subtitle: serverSubtitleParam,
+          seed: requestSeed,
         );
       } else if (!useKeyword &&
           state.searchParams?.containsKey('tagId') == true) {
@@ -231,6 +246,7 @@ class SearchResultNotifier extends StateNotifier<SearchResultState> {
           order: state.sortOption.value,
           sort: state.sortDirection.value,
           subtitle: serverSubtitleParam,
+          seed: requestSeed,
         );
       } else {
         result = await _apiService.searchWorks(
@@ -240,6 +256,7 @@ class SearchResultNotifier extends StateNotifier<SearchResultState> {
           order: state.sortOption.value,
           sort: state.sortDirection.value,
           subtitle: serverSubtitleParam,
+          seed: requestSeed,
         );
       }
 
@@ -332,7 +349,11 @@ class SearchResultNotifier extends StateNotifier<SearchResultState> {
   }
 
   Future<void> refresh() async {
-    await loadResults(targetPage: state.currentPage, supersede: true);
+    await loadResults(
+      targetPage: state.currentPage,
+      supersede: true,
+      reshuffle: true,
+    );
   }
 
   Future<void> loadMore() async {
@@ -376,7 +397,7 @@ class SearchResultNotifier extends StateNotifier<SearchResultState> {
       works: [],
       rawWorks: [],
     );
-    loadResults(targetPage: newPage, supersede: true);
+    loadResults(targetPage: newPage, supersede: true, reshuffle: true);
   }
 
   void updateSort(SortOrder option, SortDirection direction) {

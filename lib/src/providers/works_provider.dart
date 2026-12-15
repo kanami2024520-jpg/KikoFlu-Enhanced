@@ -13,6 +13,7 @@ import 'subtitle_library_provider.dart';
 import '../utils/subtitle_filter.dart';
 import '../utils/paged_collection.dart';
 import '../utils/persistent_enum_preference.dart';
+import '../utils/random_seed.dart';
 
 final _log = LogService.instance;
 
@@ -201,6 +202,7 @@ class WorksNotifier extends StateNotifier<WorksState> {
   final Map<DisplayMode, PagedRequestGate> _requestGates = {
     for (final mode in DisplayMode.values) mode: PagedRequestGate(),
   };
+  int? _randomSeed;
 
   WorksNotifier(
     this._apiService,
@@ -248,7 +250,7 @@ class WorksNotifier extends StateNotifier<WorksState> {
   void updatePageSize(int newSize) {
     if (state.basePageSize == newSize) return;
     state = state.copyWith(basePageSize: newSize);
-    loadWorks(targetPage: 1, supersede: true);
+    loadWorks(targetPage: 1, supersede: true, reshuffle: true);
   }
 
   Future<void> loadWorks({
@@ -256,6 +258,7 @@ class WorksNotifier extends StateNotifier<WorksState> {
     int? targetPage,
     bool append = false,
     bool supersede = false,
+    bool reshuffle = false,
   }) async {
     final mode = state.displayMode;
     final modeState = _getModeState(mode);
@@ -269,12 +272,30 @@ class WorksNotifier extends StateNotifier<WorksState> {
 
     final previousPage = modeState.currentPage;
     final isAllMode = mode == DisplayMode.all;
-    final page = targetPage ??
+    final pageSize = state.pageSize;
+    final sortOption = state.sortOption;
+    final sortDirection = state.sortDirection;
+    final useRandomSort =
+        mode == DisplayMode.all && sortOption == SortOrder.randomSeed;
+
+    int? requestSeed;
+    if (useRandomSort) {
+      if (reshuffle || refresh || _randomSeed == null) {
+        _randomSeed = RandomSeed.next();
+      }
+      requestSeed = _randomSeed;
+    }
+
+    // A reshuffle should start from the first page; otherwise page N of the
+    // new seed would skip the first N-1 pages.
+    final effectiveTargetPage =
+        useRandomSort && reshuffle ? 1 : targetPage;
+    final page = effectiveTargetPage ??
         (isAllMode ? previousPage : (refresh ? 1 : previousPage + 1));
     final shouldAppend = !isAllMode && page > 1;
 
     _log.captureOutput(
-        '[WorksProvider] Loading works - mode: $mode, page: $page, refresh: $refresh, currentPage: $previousPage, targetPage: $targetPage');
+        '[WorksProvider] Loading works - mode: $mode, page: $page, refresh: $refresh, currentPage: $previousPage, targetPage: $targetPage, seed: $requestSeed');
 
     _updateModeState(
       mode,
@@ -289,10 +310,6 @@ class WorksNotifier extends StateNotifier<WorksState> {
 
     try {
       Map<String, dynamic> response;
-
-      final pageSize = state.pageSize;
-      final sortOption = state.sortOption;
-      final sortDirection = state.sortDirection;
 
       // 当字幕筛选开启时，不发送 subtitle 参数给服务器，而是在前端过滤
       // 这样可以同时显示服务器有字幕 和 本地字幕库有字幕的作品
@@ -322,6 +339,7 @@ class WorksNotifier extends StateNotifier<WorksState> {
           sort: sortOption == SortOrder.nsfw ? 'asc' : sortDirection.value,
           subtitle: serverSubtitleParam,
           pageSize: pageSize,
+          seed: requestSeed,
         );
       }
 
@@ -409,6 +427,7 @@ class WorksNotifier extends StateNotifier<WorksState> {
     await loadWorks(
       targetPage: resetPage ? 1 : state.currentPage,
       supersede: true,
+      reshuffle: true,
     );
   }
 
@@ -448,7 +467,7 @@ class WorksNotifier extends StateNotifier<WorksState> {
   }
 
   void setSortOption(SortOrder option) {
-    if (state.sortOption != option) {
+    if (state.sortOption != option || option == SortOrder.randomSeed) {
       state = state.copyWith(sortOption: option);
       refresh(resetPage: true);
     }
@@ -531,7 +550,7 @@ class WorksNotifier extends StateNotifier<WorksState> {
     newPage = newPage.clamp(1, 9999);
 
     state = state.copyWith(subtitleFilter: newFilter);
-    loadWorks(targetPage: newPage, supersede: true);
+    loadWorks(targetPage: newPage, supersede: true, reshuffle: true);
   }
 
   void reapplyFilters() {
