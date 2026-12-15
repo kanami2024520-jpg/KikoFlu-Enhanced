@@ -10,6 +10,9 @@ import '../models/sort_options.dart';
 import 'auth_provider.dart';
 import 'settings_provider.dart';
 import 'subtitle_library_provider.dart';
+import '../services/local_shuffle_cache.dart';
+import '../services/storage_service.dart';
+import '../utils/local_shuffle.dart';
 import '../utils/subtitle_filter.dart';
 import '../utils/paged_collection.dart';
 import '../utils/persistent_enum_preference.dart';
@@ -147,6 +150,14 @@ class SearchResultNotifier extends StateNotifier<SearchResultState> {
   final Ref _ref;
   final PagedRequestGate _requestGate = PagedRequestGate();
   int? _randomSeed;
+
+  // Local-shuffle state (LAN servers only): full works list for this
+  // search/category scope, cached on disk, shuffled locally per refresh.
+  List<Work>? _localShuffleWorks;
+  String? _localShuffleWorksScope;
+  List<int>? _localShufflePermutation;
+  String? _localShufflePermutationScope;
+
   final _layoutPreference = PersistentEnumPreference<SearchLayoutType>(
     key: layoutPreferenceKey,
     values: SearchLayoutType.values,
@@ -170,11 +181,75 @@ class SearchResultNotifier extends StateNotifier<SearchResultState> {
     );
   }
 
+  String _localShuffleScopeKey() {
+    final host = StorageService.getString('server_host')?.trim() ?? '';
+    final tagId = state.searchParams?['tagId'];
+    final vaId = state.searchParams?['vaId'];
+    return 'search_v1|$host|tag=$tagId|va=$vaId|kw=${state.keyword}';
+  }
+
+  Future<List<Work>> _loadLocalShuffleWorks(String scope) async {
+    if (_localShuffleWorks != null && _localShuffleWorksScope == scope) {
+      return _localShuffleWorks!;
+    }
+    final cached = await LocalShuffleCache.load(scope);
+    if (cached != null && cached.isNotEmpty) {
+      final works = cached
+          .map((json) => Work.fromJson(json))
+          .where((work) => work.id != 0)
+          .toList();
+      _localShuffleWorks = works;
+      _localShuffleWorksScope = scope;
+      return works;
+    }
+    final raw = await _apiService.getAllWorksForLocalShuffle(
+      keyword: state.keyword.isEmpty ? null : state.keyword,
+      tagId: state.searchParams?['tagId'] as int?,
+      vaId: state.searchParams?['vaId'] as String?,
+    );
+    final works = raw
+        .map((json) => Work.fromJson(json))
+        .where((work) => work.id != 0)
+        .toList();
+    await LocalShuffleCache.save(scope, raw);
+    _localShuffleWorks = works;
+    _localShuffleWorksScope = scope;
+    return works;
+  }
+
+  Future<({List<Work> works, int totalCount})> _localShufflePage({
+    required int page,
+    required int pageSize,
+    required bool reshuffle,
+  }) async {
+    final scope = _localShuffleScopeKey();
+    final works = await _loadLocalShuffleWorks(scope);
+    final reusable = !reshuffle &&
+        _localShufflePermutation != null &&
+        _localShufflePermutationScope == scope &&
+        _localShufflePermutation!.length == works.length;
+    if (!reusable) {
+      _localShufflePermutation =
+          LocalShuffle.shuffled(List<int>.generate(works.length, (i) => i));
+      _localShufflePermutationScope = scope;
+    }
+    final indices = LocalShuffle.pageSlice(
+      _localShufflePermutation!,
+      page: page,
+      pageSize: pageSize,
+    );
+    return (
+      works: [for (final i in indices) works[i]],
+      totalCount: works.length,
+    );
+  }
+
   Future<void> initializeSearch({
     required String keyword,
     Map<String, dynamic>? searchParams,
   }) async {
     _randomSeed = null;
+    _localShufflePermutation = null;
     state = state.copyWith(
       keyword: keyword,
       searchParams: searchParams,
@@ -204,8 +279,9 @@ class SearchResultNotifier extends StateNotifier<SearchResultState> {
     if (requestToken == null) return;
 
     final useRandomSort = state.sortOption == SortOrder.randomSeed;
+    final useLocalShuffle = useRandomSort && _apiService.isLocalServer;
     int? requestSeed;
-    if (useRandomSort) {
+    if (useRandomSort && !useLocalShuffle) {
       if (reshuffle || _randomSeed == null) {
         _randomSeed = RandomSeed.next();
       }
@@ -223,6 +299,48 @@ class SearchResultNotifier extends StateNotifier<SearchResultState> {
     );
 
     try {
+      if (useLocalShuffle) {
+        try {
+          final local = await _localShufflePage(
+            page: page,
+            pageSize: state.pageSize,
+            reshuffle: reshuffle,
+          );
+          if (!_requestGate.isCurrent(requestToken)) return;
+
+          final rawWorks = mergePagedItems<Work, int>(
+            existing: const [],
+            incoming: local.works,
+            idOf: (work) => work.id,
+            replace: true,
+          );
+          final blockedItems = _ref.read(blockedItemsProvider);
+          final filteredWorks = _filterWorks(rawWorks, blockedItems);
+          final totalCount = local.totalCount;
+          final totalPages =
+              totalCount > 0 ? (totalCount / state.pageSize).ceil() : 1;
+
+          state = state.copyWith(
+            works: filteredWorks,
+            rawWorks: rawWorks,
+            currentPage: page,
+            totalCount: totalCount,
+            hasMore: page < totalPages,
+            isLoading: false,
+            isRefreshing: false,
+            isLoadingMore: false,
+            error: null,
+            loadMoreError: null,
+          );
+          return;
+        } catch (e) {
+          if (requestSeed == null) {
+            _randomSeed = RandomSeed.next();
+            requestSeed = _randomSeed;
+          }
+        }
+      }
+
       Map<String, dynamic> result;
       const serverSubtitleParam = 0;
 

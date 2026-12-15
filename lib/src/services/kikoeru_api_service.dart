@@ -226,6 +226,102 @@ class KikoeruApiService {
   bool get isOfficialServer => ServerUtils.isOfficialServer(_host);
   bool get _isOfficialServer => isOfficialServer;
 
+  /// Whether the current server is on the local network.
+  bool get isLocalServer => !_isOfficialServer && ServerUtils.isLocalServer(_host);
+
+  /// Fetches every work summary for the current custom server using the
+  /// normal paginated `/api/works` endpoint.
+  ///
+  /// Only used for local servers when the user picks the random order: the
+  /// server's seeded `id % seed` order is not uniformly random, so the client
+  /// shuffles the full list itself. Requesting all server pages once also
+  /// yields every work summary, so subsequent page flips need no network.
+  /// [onChunk] is called after each page with the works parsed so far, which
+  /// lets the caller persist progress for large libraries.
+  Future<List<Map<String, dynamic>>> getAllWorksForLocalShuffle({
+    String? keyword,
+    int? subtitle,
+    int? tagId,
+    String? vaId,
+  }) async {
+    final all = <Map<String, dynamic>>[];
+    var page = 1;
+    int? totalCount;
+    const serverPageSize = 12;
+    final lyric = (subtitle ?? _subtitle) == 1 ? 'local' : '';
+
+    // Resolve the custom search keyword JSON once (needs tag/va lookups).
+    String? keywordJson;
+    int? nsfwParam;
+    if (keyword != null) {
+      final built = await _buildCustomSearchKeyword(keyword);
+      keywordJson = built.keyword;
+      nsfwParam = built.nsfw;
+    }
+
+    while (true) {
+      final Map<String, dynamic> queryParams;
+      final String path;
+      if (tagId != null) {
+        path = '/api/tags/$tagId/works';
+        queryParams = {
+          'page': page,
+          'pageSize': serverPageSize,
+          'order': 'id',
+          'sort': 'asc',
+          'lyric': lyric,
+        };
+      } else if (vaId != null) {
+        path = '/api/vas/$vaId/works';
+        queryParams = {
+          'page': page,
+          'pageSize': serverPageSize,
+          'order': 'id',
+          'sort': 'asc',
+          'lyric': lyric,
+        };
+      } else if (keywordJson != null) {
+        path = '/api/search';
+        queryParams = {
+          'keyword': keywordJson,
+          'page': page,
+          'pageSize': serverPageSize,
+          'order': 'id',
+          'sort': 'asc',
+          'isAdvance': 1,
+          if (nsfwParam != null) 'nsfw': nsfwParam,
+          'lyric': lyric,
+        };
+      } else {
+        path = '/api/works';
+        queryParams = {
+          'page': page,
+          'pageSize': serverPageSize,
+          'order': 'id',
+          'sort': 'asc',
+          'lyric': lyric,
+        };
+      }
+
+      final response = await _dio.get(path, queryParameters: queryParams);
+      final data = response.data as Map<String, dynamic>;
+      final works = data['works'];
+      if (works is! List || works.isEmpty) break;
+      for (final work in works) {
+        if (work is Map) {
+          all.add(Map<String, dynamic>.from(work));
+        }
+      }
+      final pagination = data['pagination'] as Map<String, dynamic>?;
+      totalCount = pagination?['totalCount'] as int? ?? totalCount;
+      if (totalCount != null && all.length >= totalCount) break;
+      if (works.length < serverPageSize) break;
+      page++;
+    }
+
+    return all;
+  }
+
   // Helper to fetch combined pages for custom server
   Future<Map<String, dynamic>> _fetchCombinedPages({
     required int page,
@@ -1064,27 +1160,12 @@ class KikoeruApiService {
     }
   }
 
-  Future<Map<String, dynamic>> _searchWorksCustom({
-    required String keyword,
-    int page = 1,
-    int pageSize = 40,
-    String? order,
-    String? sort,
-    int? subtitle,
-    int? seed,
-    bool includeTranslationWorks = true,
-  }) async {
-    try {
-      // Handle local backend compatibility for sort order
-      String effectiveOrder = order ?? _order;
-      if (effectiveOrder == 'create_date') {
-        effectiveOrder = 'release';
-      }
-
+  Future<({String keyword, int? nsfw})> _buildCustomSearchKeyword(
+    String keyword,
+  ) async {
+    int? nsfwParam = 0;
       // Construct the JSON keyword structure for custom backend
       dynamic keywordValue;
-      int? nsfwParam = 0; // 默认为空
-
       try {
         // 尝试解析 keyword 是否已经是 JSON 格式 (例如聚合搜索的结构)
         // 如果是合法的 JSON 列表，则直接使用，不再封装
@@ -1222,6 +1303,31 @@ class KikoeruApiService {
 
         keywordValue = jsonEncode(conditions);
       }
+
+
+    return (keyword: keywordValue.toString(), nsfw: nsfwParam);
+  }
+
+  Future<Map<String, dynamic>> _searchWorksCustom({
+    required String keyword,
+    int page = 1,
+    int pageSize = 40,
+    String? order,
+    String? sort,
+    int? subtitle,
+    int? seed,
+    bool includeTranslationWorks = true,
+  }) async {
+    try {
+      // Handle local backend compatibility for sort order
+      String effectiveOrder = order ?? _order;
+      if (effectiveOrder == 'create_date') {
+        effectiveOrder = 'release';
+      }
+
+      final builtKeyword = await _buildCustomSearchKeyword(keyword);
+      final keywordValue = builtKeyword.keyword;
+      final nsfwParam = builtKeyword.nsfw;
 
       return await _fetchCombinedPages(
         page: page,

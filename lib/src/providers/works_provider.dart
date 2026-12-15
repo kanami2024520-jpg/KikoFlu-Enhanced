@@ -6,11 +6,14 @@ import 'package:equatable/equatable.dart';
 import '../models/work.dart';
 import '../services/kikoeru_api_service.dart' hide kikoeruApiServiceProvider;
 import '../services/log_service.dart';
+import '../services/storage_service.dart';
 import 'auth_provider.dart';
 import 'settings_provider.dart';
 import '../models/sort_options.dart';
 import 'subtitle_library_provider.dart';
 import '../utils/subtitle_filter.dart';
+import '../services/local_shuffle_cache.dart';
+import '../utils/local_shuffle.dart';
 import '../utils/paged_collection.dart';
 import '../utils/persistent_enum_preference.dart';
 import '../utils/random_seed.dart';
@@ -204,6 +207,85 @@ class WorksNotifier extends StateNotifier<WorksState> {
   };
   int? _randomSeed;
 
+  // Local random-order shuffle state (only used for LAN servers).
+  //
+  // The full works list is learned once, stored on disk, shuffled locally
+  // with a CSPRNG, and then sliced page by page with no further requests.
+  List<Work>? _localShuffleWorks;
+  String? _localShuffleWorksScope;
+  List<int>? _localShufflePermutation;
+  String? _localShufflePermutationScope;
+
+  static const String _localShuffleScopePrefix = 'local_shuffle_v1';
+
+  String _localShuffleScopeKey() {
+    final host = StorageService.getString('server_host')?.trim() ?? '';
+    final user = _ref.read(authProvider).currentUser?.name ?? '';
+    return '$_localShuffleScopePrefix|$host|$user';
+  }
+
+  Future<List<Work>> _loadLocalShuffleWorks(String scope) async {
+    if (_localShuffleWorks != null && _localShuffleWorksScope == scope) {
+      return _localShuffleWorks!;
+    }
+
+    final cached = await LocalShuffleCache.load(scope);
+    if (cached != null && cached.isNotEmpty) {
+      final works = cached
+          .map((json) => Work.fromJson(json))
+          .where((work) => work.id != 0)
+          .toList();
+      _localShuffleWorks = works;
+      _localShuffleWorksScope = scope;
+      return works;
+    }
+
+    final raw = await _apiService.getAllWorksForLocalShuffle();
+    final works = raw
+        .map((json) => Work.fromJson(json))
+        .where((work) => work.id != 0)
+        .toList();
+    await LocalShuffleCache.save(scope, raw);
+    _localShuffleWorks = works;
+    _localShuffleWorksScope = scope;
+    return works;
+  }
+
+  /// Resolves the works for the current random page on a local server.
+  ///
+  /// Learns the full works list once (cached on disk), shuffles the indices
+  /// locally with a CSPRNG, then slices out the requested page. If [reshuffle]
+  /// is true or there is no permutation yet, a brand new order is generated.
+  /// Returns the page works and the total number of works.
+  Future<({List<Work> works, int totalCount})> _localShufflePage({
+    required int page,
+    required int pageSize,
+    required bool reshuffle,
+  }) async {
+    final scope = _localShuffleScopeKey();
+    final works = await _loadLocalShuffleWorks(scope);
+
+    final reusable = !reshuffle &&
+        _localShufflePermutation != null &&
+        _localShufflePermutationScope == scope &&
+        _localShufflePermutation!.length == works.length;
+    if (!reusable) {
+      _localShufflePermutation =
+          LocalShuffle.shuffled(List<int>.generate(works.length, (i) => i));
+      _localShufflePermutationScope = scope;
+    }
+
+    final indices = LocalShuffle.pageSlice(
+      _localShufflePermutation!,
+      page: page,
+      pageSize: pageSize,
+    );
+    return (
+      works: [for (final i in indices) works[i]],
+      totalCount: works.length,
+    );
+  }
+
   WorksNotifier(
     this._apiService,
     this._ref, {
@@ -278,8 +360,11 @@ class WorksNotifier extends StateNotifier<WorksState> {
     final useRandomSort =
         mode == DisplayMode.all && sortOption == SortOrder.randomSeed;
 
+    final useLocalShuffle =
+        useRandomSort && _apiService.isLocalServer;
+
     int? requestSeed;
-    if (useRandomSort) {
+    if (useRandomSort && !useLocalShuffle) {
       if (reshuffle || refresh || _randomSeed == null) {
         _randomSeed = RandomSeed.next();
       }
@@ -309,6 +394,63 @@ class WorksNotifier extends StateNotifier<WorksState> {
     );
 
     try {
+      // Local server + random sort: shuffle the full id list locally, then
+      // fetch only the requested page of works by id.
+      if (useLocalShuffle) {
+        try {
+          final result = await _localShufflePage(
+            page: page,
+            pageSize: pageSize,
+            reshuffle: reshuffle || refresh,
+          );
+          if (!requestGate.isCurrent(requestToken)) return;
+
+          final works = result.works;
+          final totalCount = result.totalCount;
+
+          final latestModeState = _getModeState(mode);
+          final newRawWorks = mergePagedItems<Work, int>(
+            existing: shouldAppend ? latestModeState.rawWorks : const [],
+            incoming: works,
+            idOf: (work) => work.id,
+            replace: !shouldAppend,
+          );
+          final blockedItems = _ref.read(blockedItemsProvider);
+          final filteredWorks = _filterWorks(newRawWorks, blockedItems);
+          final hasMore = (page * pageSize) < totalCount;
+          final isLastPage = !hasMore && filteredWorks.isNotEmpty;
+
+          _log.captureOutput(
+              '[WorksProvider] Local shuffle page $page loaded ${filteredWorks.length} works, total: $totalCount, hasMore: $hasMore');
+
+          _updateModeState(
+            mode,
+            (snapshot) => snapshot.copyWith(
+              works: filteredWorks,
+              rawWorks: newRawWorks,
+              isLoading: false,
+              isRefreshing: false,
+              isLoadingMore: false,
+              currentPage: page,
+              totalCount: totalCount,
+              hasMore: hasMore,
+              isLastPage: isLastPage,
+              error: null,
+              loadMoreError: null,
+            ),
+          );
+          return;
+        } catch (e) {
+          // Fall back to the server-side random order if local shuffling fails.
+          _log.captureOutput(
+              '[WorksProvider] Local shuffle failed, falling back: $e');
+          if (requestSeed == null) {
+            _randomSeed = RandomSeed.next();
+            requestSeed = _randomSeed;
+          }
+        }
+      }
+
       Map<String, dynamic> response;
 
       // 当字幕筛选开启时，不发送 subtitle 参数给服务器，而是在前端过滤
