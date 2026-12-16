@@ -179,6 +179,7 @@ class _RandomListenScreenState extends ConsumerState<RandomListenScreen> {
 
     final theme = Theme.of(context);
     final tags = work.tags ?? const [];
+    final vas = work.vas ?? const [];
     final coverUrl = work.getCoverImageUrl(host, token: token);
 
     return SingleChildScrollView(
@@ -253,6 +254,39 @@ class _RandomListenScreenState extends ConsumerState<RandomListenScreen> {
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
+                    ),
+                  ],
+                  if (vas.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: vas
+                          .map((va) => Chip(
+                                avatar: Icon(
+                                  Icons.mic,
+                                  size: 15,
+                                  color: theme.colorScheme.secondary,
+                                ),
+                                label: Text(
+                                  'CV · ${va.name}',
+                                  style: TextStyle(
+                                    color: theme.colorScheme.secondary,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                                backgroundColor: theme
+                                    .colorScheme.secondaryContainer
+                                    .withValues(alpha: 0.55),
+                                side: BorderSide(
+                                  color: theme.colorScheme.secondary
+                                      .withValues(alpha: 0.45),
+                                ),
+                                visualDensity: VisualDensity.compact,
+                                materialTapTargetSize:
+                                    MaterialTapTargetSize.shrinkWrap,
+                              ))
+                          .toList(),
                     ),
                   ],
                   if (tags.isNotEmpty) ...[

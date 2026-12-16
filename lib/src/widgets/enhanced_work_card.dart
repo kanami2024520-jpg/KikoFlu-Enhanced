@@ -243,6 +243,39 @@ class _EnhancedWorkCardState extends ConsumerState<EnhancedWorkCard> {
     );
   }
 
+  Widget _buildMyRatingBadge(BuildContext context) {
+    final rating = widget.work.userRating;
+    if (rating == null || rating <= 0) return const SizedBox.shrink();
+    final color = Colors.amber[800]!;
+    return Tooltip(
+      message: Localizations.localeOf(context).languageCode == 'zh' ? '我的评分：$rating 星' : 'My rating: $rating / 5',
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.14),
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(color: color.withValues(alpha: 0.6), width: 1),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.star, size: 11, color: color),
+            const SizedBox(width: 2),
+            Text(
+              '我的 $rating',
+              style: TextStyle(
+                color: color,
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+                height: 1.1,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   // 紧凑卡片 (3列布局)
   Widget _buildCompactCard(
     BuildContext context,
@@ -354,16 +387,31 @@ class _EnhancedWorkCardState extends ConsumerState<EnhancedWorkCard> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                      // 标题
-                      Text(
-                        widget.work.title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                              fontWeight: FontWeight.bold,
-                              height: 1.1,
-                              fontSize: titleFontSize,
+                      // 标题 + 我的评分
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              widget.work.title,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .titleSmall
+                                  ?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                    height: 1.1,
+                                    fontSize: titleFontSize,
+                                  ),
                             ),
+                          ),
+                          if (widget.work.userRating != null &&
+                              widget.work.userRating! > 0) ...[
+                            const SizedBox(width: 4),
+                            _buildMyRatingBadge(context),
+                          ],
+                        ],
                       ),
                   const SizedBox(height: 3),
                   // 社团名称
@@ -661,6 +709,11 @@ class _EnhancedWorkCardState extends ConsumerState<EnhancedWorkCard> {
                                     fontSize: metaFontSize,
                                   ),
                         ),
+                      ],
+                      if (widget.work.userRating != null &&
+                          widget.work.userRating! > 0) ...[
+                        const SizedBox(width: 8),
+                        _buildMyRatingBadge(context),
                       ],
                       const Spacer(),
                       if (displaySettings.showSales &&
