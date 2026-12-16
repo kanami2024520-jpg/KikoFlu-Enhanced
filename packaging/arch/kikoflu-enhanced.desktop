@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=KikoFlu Enhanced
+GenericName=ASMR Player
+Comment=Kikoeru client (Enhanced fork)
+Exec=kikoflu-enhanced
+Icon=kikoflu-enhanced
+Terminal=false
+Categories=AudioVideo;Audio;Player;
+StartupNotify=true
+StartupWMClass=com.meteor.kikoflu

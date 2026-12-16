@@ -9,6 +9,7 @@ import '../providers/auth_provider.dart';
 import '../providers/random_listen_provider.dart';
 import '../services/storage_service.dart';
 import 'work_detail_screen.dart';
+import 'image_gallery_screen.dart';
 
 String _t(BuildContext context, String zh, String en) =>
     Localizations.localeOf(context).languageCode == 'zh' ? zh : en;
@@ -88,6 +89,57 @@ class _RandomListenScreenState extends ConsumerState<RandomListenScreen> {
     );
   }
 
+  Future<void> _chooseTagPreference(BuildContext context, String tagName) async {
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      builder: (sheetContext) {
+        final state = ref.read(randomListenProvider);
+        final liked = state.likedTags.contains(tagName);
+        final disliked = state.dislikedTags.contains(tagName);
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text(
+                  _t(sheetContext, '标签：$tagName', 'Tag: $tagName'),
+                  style: Theme.of(sheetContext).textTheme.titleMedium,
+                ),
+              ),
+              ListTile(
+                leading: Icon(
+                  liked ? Icons.check_circle : Icons.thumb_up,
+                  color: Colors.red,
+                ),
+                title: Text(_t(sheetContext, '喜欢（红色）', 'Like (red)')),
+                onTap: () => Navigator.pop(sheetContext, 'like'),
+              ),
+              ListTile(
+                leading: Icon(
+                  disliked ? Icons.check_circle : Icons.thumb_down,
+                  color: Colors.green,
+                ),
+                title: Text(_t(sheetContext, '不喜欢（绿色）', 'Dislike (green)')),
+                onTap: () => Navigator.pop(sheetContext, 'dislike'),
+              ),
+              if (liked || disliked)
+                ListTile(
+                  leading: const Icon(Icons.clear),
+                  title: Text(_t(sheetContext, '取消标记', 'Clear')),
+                  onTap: () => Navigator.pop(sheetContext, 'clear'),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+    if (choice == null) return;
+    await ref
+        .read(randomListenProvider.notifier)
+        .setTagPreference(tagName, choice == 'clear' ? null : choice);
+  }
+
   Widget _buildBody(
     BuildContext context,
     RandomListenState state,
@@ -138,7 +190,20 @@ class _RandomListenScreenState extends ConsumerState<RandomListenScreen> {
           Center(
             child: ClipRRect(
               borderRadius: BorderRadius.circular(16),
-              child: CachedNetworkImage(
+              child: GestureDetector(
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => ImageGalleryScreen(
+                        images: [
+                          {'url': coverUrl, 'title': work.title, 'hash': ''},
+                        ],
+                        workId: work.id,
+                      ),
+                    ),
+                  );
+                },
+                child: CachedNetworkImage(
                 imageUrl: coverUrl,
                 httpHeaders: StorageService.serverCookieHeaders,
                 width: coverSize,
@@ -156,6 +221,7 @@ class _RandomListenScreenState extends ConsumerState<RandomListenScreen> {
                   color: theme.colorScheme.surfaceContainerHighest,
                   child: const Icon(Icons.music_note, size: 64),
                 ),
+              ),
               ),
             ),
           ),
@@ -194,15 +260,43 @@ class _RandomListenScreenState extends ConsumerState<RandomListenScreen> {
                     Wrap(
                       spacing: 6,
                       runSpacing: 6,
-                      children: tags
-                          .take(6)
-                          .map((tag) => Chip(
-                                label: Text(tag.name),
-                                visualDensity: VisualDensity.compact,
-                                materialTapTargetSize:
-                                    MaterialTapTargetSize.shrinkWrap,
-                              ))
-                          .toList(),
+                      children: tags.map((tag) {
+                        final liked = state.likedTags.contains(tag.name);
+                        final disliked = state.dislikedTags.contains(tag.name);
+                        final color = liked
+                            ? Colors.red
+                            : disliked
+                                ? Colors.green
+                                : null;
+                        return ActionChip(
+                          label: Text(
+                            tag.name,
+                            style: color == null
+                                ? null
+                                : TextStyle(
+                                    color: color,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                          ),
+                          avatar: color == null
+                              ? null
+                              : Icon(
+                                  liked
+                                      ? Icons.thumb_up
+                                      : Icons.thumb_down,
+                                  size: 16,
+                                  color: color,
+                                ),
+                          backgroundColor: color?.withValues(alpha: 0.12),
+                          side: BorderSide(
+                            color: color ?? theme.colorScheme.outlineVariant,
+                          ),
+                          visualDensity: VisualDensity.compact,
+                          materialTapTargetSize:
+                              MaterialTapTargetSize.shrinkWrap,
+                          onPressed: () => _chooseTagPreference(context, tag.name),
+                        );
+                      }).toList(),
                     ),
                   ],
                   const SizedBox(height: 10),
@@ -235,7 +329,9 @@ class _RandomListenScreenState extends ConsumerState<RandomListenScreen> {
                 child: OutlinedButton.icon(
                   onPressed: state.isLoading
                       ? null
-                      : () => ref.read(randomListenProvider.notifier).next(),
+                      : () => ref
+                          .read(randomListenProvider.notifier)
+                          .skipCurrent(),
                   icon: const Icon(Icons.refresh),
                   label: Text(_t(context, '下一个', 'Next')),
                 ),
@@ -243,12 +339,16 @@ class _RandomListenScreenState extends ConsumerState<RandomListenScreen> {
               const SizedBox(width: 8),
               Expanded(
                 child: FilledButton.icon(
-                  onPressed: () {
-                    Navigator.of(context).push(
+                  onPressed: () async {
+                    final notifier = ref.read(randomListenProvider.notifier);
+                    await notifier.recordAcceptedWork(work);
+                    if (!context.mounted) return;
+                    await Navigator.of(context).push(
                       MaterialPageRoute(
                         builder: (_) => WorkDetailScreen(work: work),
                       ),
                     );
+                    await notifier.refreshTasteProfileFromServer();
                   },
                   icon: const Icon(Icons.check_circle_outline),
                   label: Text(_t(context, '就它了', 'Pick')),

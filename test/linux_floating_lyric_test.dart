@@ -71,7 +71,7 @@ void main() {
     expect(runnerSource, contains('gtk_window_set_icon_from_file'));
     expect(runnerSource, contains('gtk_window_set_default_icon_from_file'));
     expect(runnerSource, contains('/proc/self/exe'));
-    expect(runnerSource, contains('app_icon_opaque.png'));
+    expect(runnerSource, contains('app_icon_linux.png'));
     expect(runnerSource, contains('flutter_assets'));
   });
 }

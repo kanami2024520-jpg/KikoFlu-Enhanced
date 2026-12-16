@@ -165,6 +165,14 @@ class MyReviewsNotifier extends StateNotifier<MyReviewsState> {
       _loadLayoutPreference(),
       _loadFilterPreference(),
     ]);
+    if (!mounted) return;
+    if (state.filter == MyReviewFilter.listened &&
+        state.sortType == SortOrder.updatedAt) {
+      state = state.copyWith(
+        sortType: SortOrder.userRating,
+        sortOrder: SortDirection.desc,
+      );
+    }
   }
 
   Future<void> _loadLayoutPreference() async {
@@ -320,11 +328,19 @@ class MyReviewsNotifier extends StateNotifier<MyReviewsState> {
 
   void changeFilter(MyReviewFilter filter) {
     if (state.filter == filter) return;
-    state = state.copyWith(
+    var nextState = state.copyWith(
       filter: filter,
       currentPage: 1,
       totalCount: 0,
     );
+    if (filter == MyReviewFilter.listened &&
+        state.sortType != SortOrder.userRating) {
+      nextState = nextState.copyWith(
+        sortType: SortOrder.userRating,
+        sortOrder: SortDirection.desc,
+      );
+    }
+    state = nextState;
     unawaited(_filterPreference.save(filter));
     load(targetPage: 1, supersede: true);
   }

@@ -259,6 +259,7 @@ class _MyScreenState extends ConsumerState<MyScreen>
         currentOption: state.sortType,
         currentDirection: state.sortOrder,
         availableOptions: const [
+          SortOrder.userRating,
           SortOrder.updatedAt,
           SortOrder.release,
           SortOrder.review,

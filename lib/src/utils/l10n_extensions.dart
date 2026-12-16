@@ -87,6 +87,9 @@ extension SortOrderL10n on SortOrder {
       SortOrder.updatedAt => s.sortUpdatedAt,
       SortOrder.downloadDate => s.sortDownloadDate,
       SortOrder.workId => s.sortWorkId,
+      SortOrder.userRating => Localizations.localeOf(context).languageCode == 'zh'
+          ? '我的评分'
+          : 'My Rating',
     };
   }
 }

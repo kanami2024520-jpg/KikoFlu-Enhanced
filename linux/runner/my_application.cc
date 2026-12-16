@@ -29,7 +29,7 @@ static gchar* application_icon_path() {
   g_autofree gchar* executable_directory =
       g_path_get_dirname(executable_path);
   return g_build_filename(executable_directory, "data", "flutter_assets",
-                          "assets", "icons", "app_icon_opaque.png", nullptr);
+                          "assets", "icons", "app_icon_linux.png", nullptr);
 }
 
 static void apply_application_icon(GtkWindow* window) {

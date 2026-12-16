@@ -1594,6 +1594,41 @@ class KikoeruApiService {
     );
   }
 
+  /// Fetches all reviewed works for the current account so the client can
+  /// derive listened-work IDs and rating-based tag/circle/CV preferences.
+  Future<List<Work>> getAllReviewedWorksForTaste() async {
+    final works = <Work>[];
+    final seen = <int>{};
+    var total = 0;
+    for (var page = 1; page <= 200; page++) {
+      final response = await _dio.get(
+        '/api/review',
+        queryParameters: {
+          'page': page,
+          'order': 'userRating',
+          'sort': 'desc',
+        },
+      );
+      final data = response.data;
+      if (data is! Map) break;
+      final raw = data['works'];
+      if (raw is! List || raw.isEmpty) break;
+      for (final item in raw) {
+        if (item is Map) {
+          final work = Work.fromJson(Map<String, dynamic>.from(item));
+          if (seen.add(work.id)) works.add(work);
+        }
+      }
+      final pagination = data['pagination'];
+      if (pagination is Map && pagination['totalCount'] is num) {
+        total = (pagination['totalCount'] as num).toInt();
+      }
+      if (total > 0 && works.length >= total) break;
+      if (raw.length < 12) break;
+    }
+    return works;
+  }
+
   /// 更新作品的收藏/进度状态
   Future<Map<String, dynamic>> updateReviewProgress(
     int workId, {

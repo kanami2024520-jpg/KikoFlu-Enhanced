@@ -19,7 +19,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y \
             clang cmake ninja-build pkg-config \
-            libgtk-3-dev libmpv-dev libsqlite3-dev
+            libgtk-3-dev libmpv-dev libsqlite3-dev \
+            zstd libarchive-tools
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -47,11 +48,22 @@ jobs:
           mkdir -p dist
           tar -czf "dist/KikoFlu-Enhanced-${version}-linux-x64.tar.gz" \
             -C build/linux/x64/release/bundle .
+          ./scripts/build_arch_pkg.sh \
+            --version "${version}" \
+            --bundle "dist/KikoFlu-Enhanced-${version}-linux-x64.tar.gz" \
+            --out-dir dist
           ls -lh dist
 
-      - name: Upload artifact
+      - name: Upload Linux archive
         uses: actions/upload-artifact@v4
         with:
           name: KikoFlu-Enhanced-linux-x64-${{ steps.version.outputs.version }}
           path: dist/*.tar.gz
+          if-no-files-found: error
+
+      - name: Upload Arch package
+        uses: actions/upload-artifact@v4
+        with:
+          name: KikoFlu-Enhanced-arch-x86_64-${{ steps.version.outputs.version }}
+          path: dist/*.pkg.tar.zst
           if-no-files-found: error
