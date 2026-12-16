@@ -9,7 +9,7 @@ import '../providers/auth_provider.dart';
 import '../providers/random_listen_provider.dart';
 import '../services/storage_service.dart';
 import 'work_detail_screen.dart';
-import 'image_gallery_screen.dart';
+import '../widgets/image_gallery_screen.dart';
 
 String _t(BuildContext context, String zh, String en) =>
     Localizations.localeOf(context).languageCode == 'zh' ? zh : en;
