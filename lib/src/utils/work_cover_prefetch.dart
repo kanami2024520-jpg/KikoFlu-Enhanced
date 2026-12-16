@@ -21,14 +21,14 @@ int calculateWorkCoverCacheWidth({
   bool isListCard = true,
 }) {
   if (crossAxisCount <= 1 && isListCard) {
-    return (80 * devicePixelRatio).round().clamp(160, 512);
+    return (80 * devicePixelRatio * 1.25).round().clamp(256, 512);
   }
 
   final columns = crossAxisCount.clamp(1, 6);
   final availableWidth =
       viewportWidth - horizontalPadding * 2 - crossAxisSpacing * (columns - 1);
   final logicalWidth = (availableWidth / columns).clamp(80.0, viewportWidth);
-  return (logicalWidth * devicePixelRatio).round().clamp(160, 2048);
+  return (logicalWidth * devicePixelRatio * 1.25).round().clamp(320, 2048);
 }
 
 int resolveWorkCoverCacheWidth(

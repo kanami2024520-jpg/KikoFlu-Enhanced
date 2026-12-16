@@ -100,7 +100,7 @@ class ResponsiveGridHelper {
       minimumColumns: 2,
       horizontalPadding: horizontalPadding,
       crossAxisSpacing: crossAxisSpacing,
-      minimumCardWidth: 96,
+      minimumCardWidth: 140,
     );
   }
 

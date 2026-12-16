@@ -142,7 +142,7 @@ void main() {
     expect(find.byType(AspectRatio), findsOneWidget);
     expect(
       tester.widget<AspectRatio>(find.byType(AspectRatio)).aspectRatio,
-      1.3,
+      closeTo(4 / 3, 0.001),
     );
   });
 

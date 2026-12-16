@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:dio/dio.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
@@ -265,6 +266,44 @@ class _ImageGalleryScreenState extends State<ImageGalleryScreen> {
     }
   }
 
+  KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
+    if (widget.images.length <= 1) return KeyEventResult.ignored;
+    final isPress = event is KeyDownEvent || event is KeyRepeatEvent;
+    if (!isPress) return KeyEventResult.ignored;
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.arrowUp ||
+        key == LogicalKeyboardKey.pageUp) {
+      _navigateBy(-1);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowDown ||
+        key == LogicalKeyboardKey.pageDown) {
+      _navigateBy(1);
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  void _navigateBy(int delta) {
+    if (!_pageController.hasClients) return;
+    final target = (_currentIndex + delta).clamp(0, widget.images.length - 1);
+    if (target == _currentIndex) return;
+    _resetAllTransformations();
+    _pageController.animateToPage(
+      target,
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOut,
+    );
+  }
+
+  Widget _withKeyboardFocus(Widget child) {
+    return Focus(
+      autofocus: true,
+      onKeyEvent: _handleKeyEvent,
+      child: child,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isLandscape =
@@ -277,7 +316,7 @@ class _ImageGalleryScreenState extends State<ImageGalleryScreen> {
     final imageArea = _buildImagePageView(isLandscape);
 
     if (isLandscape) {
-      return Scaffold(
+      return _withKeyboardFocus(Scaffold(
         backgroundColor: Colors.black,
         extendBodyBehindAppBar: true,
         appBar: AppBar(
@@ -328,10 +367,10 @@ class _ImageGalleryScreenState extends State<ImageGalleryScreen> {
             ],
           ),
         ),
-      );
+      ));
     }
 
-    return Scaffold(
+    return _withKeyboardFocus(Scaffold(
       backgroundColor: Colors.black,
       appBar: AppBar(
         scrolledUnderElevation: 0,
@@ -397,7 +436,7 @@ class _ImageGalleryScreenState extends State<ImageGalleryScreen> {
           if (!isSingleImage) _buildThumbnailStrip(),
         ],
       ),
-    );
+    ));
   }
 
   Widget _buildImagePageView(bool isLandscape) {

@@ -358,18 +358,26 @@ class _RandomListenTrashScreenState
                 final work = trash[index];
                 return Card(
                   child: ListTile(
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
                     leading: ClipRRect(
-                      borderRadius: BorderRadius.circular(6),
+                      borderRadius: BorderRadius.circular(10),
                       child: CachedNetworkImage(
-                        imageUrl: work.getCoverImageUrl(auth.host, token: auth.token),
+                        imageUrl:
+                            work.getCoverImageUrl(auth.host, token: auth.token),
                         httpHeaders: StorageService.serverCookieHeaders,
-                        width: 48,
-                        height: 48,
+                        width: 96,
+                        height: 96,
                         fit: BoxFit.cover,
-                        errorWidget: (_, __, ___) => const SizedBox(
-                          width: 48,
-                          height: 48,
-                          child: Icon(Icons.music_note),
+                        errorWidget: (_, __, ___) => Container(
+                          width: 96,
+                          height: 96,
+                          color: Theme.of(context)
+                              .colorScheme
+                              .surfaceContainerHighest,
+                          child: const Icon(Icons.music_note, size: 40),
                         ),
                       ),
                     ),

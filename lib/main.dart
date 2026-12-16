@@ -246,6 +246,34 @@ sub-auto=no
   }
 }
 
+RandomAccessFile? _singleInstanceLock;
+
+Future<bool> _acquireSingleInstanceLock() async {
+  if (!(Platform.isLinux || Platform.isWindows || Platform.isMacOS)) {
+    return true;
+  }
+  try {
+    final supportDir = await getApplicationSupportDirectory();
+    await supportDir.create(recursive: true);
+    final lockFile = File(p.join(supportDir.path, 'kikoflu.instance.lock'));
+    final raf = await lockFile.open(mode: FileMode.write);
+    try {
+      await raf.lock(FileLock.exclusive);
+    } on FileSystemException {
+      await raf.close();
+      return false;
+    }
+    _singleInstanceLock = raf;
+    await raf.setPosition(0);
+    await raf.writeString('$pid');
+    await raf.flush();
+    return true;
+  } catch (_) {
+    // Fail open: a missing lock must never prevent the app from starting.
+    return true;
+  }
+}
+
 void main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
 
@@ -282,6 +310,20 @@ void main(List<String> args) async {
       arguments: argument,
     ));
     return;
+  }
+
+  if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
+    if (!await _acquireSingleInstanceLock()) {
+      try {
+        await Process.run('notify-send', [
+          'KikoFlu',
+          Platform.isLinux ? 'KikoFlu 已在运行，请切换到已有窗口' : 'KikoFlu is already running',
+        ]);
+      } catch (_) {
+        // notify-send is best-effort; exiting cleanly is the main goal.
+      }
+      exit(0);
+    }
   }
 
   // Use media_kit only for desktop platforms. Android is natively supported

@@ -43,33 +43,32 @@ class EnhancedWorkCard extends ConsumerStatefulWidget {
     final isCompact = crossAxisCount >= 5 ||
         (crossAxisCount == 3 && !isLandscape) ||
         cellWidth < 160;
-    if (isCompact) {
-      final titleFont = displaySettings.scaleTitleFontSize(
-        isLandscape ? 13.5 : 11.0,
-      );
-      final info = 12.0 + titleFont * 1.1 * 2 + 4.0;
-      return cellWidth / 1.0 + info;
-    }
-    final titleFont =
-        displaySettings.scaleTitleFontSize(isLandscape ? 14.5 : 12.0);
-    final bodyFont =
-        displaySettings.scaleBodyFontSize(isLandscape ? 13.5 : 10.0);
-    final priceFont =
-        displaySettings.scaleBodyFontSize(isLandscape ? 13.5 : 10.0);
-    final ratingFont =
-        displaySettings.scaleBodyFontSize(isLandscape ? 13.0 : 9.0);
+    final titleFont = displaySettings.scaleTitleFontSize(
+      isCompact
+          ? (isLandscape ? 13.5 : 12.0)
+          : (isLandscape ? 14.5 : 13.0),
+    );
+    final bodyFont = displaySettings.scaleBodyFontSize(
+      isLandscape ? 13.0 : 11.0,
+    );
+    final priceFont = displaySettings.scaleBodyFontSize(
+      isLandscape ? 13.0 : 11.0,
+    );
+    final ratingFont = displaySettings.scaleBodyFontSize(
+      isLandscape ? 12.5 : 10.5,
+    );
     double line(double size) => size * 1.35;
-    var info = 16.0; // top + bottom padding
+    var info = isCompact ? 12.0 : 16.0;
     info += titleFont * 1.1 * 2;
     if (displaySettings.showCircle) info += 3 + line(bodyFont);
     if (displaySettings.showPrice) info += 3 + line(priceFont);
     if (displaySettings.showRating) info += 3 + line(ratingFont);
     if (displaySettings.showDuration) info += 3 + line(bodyFont);
-    info += 4; // gap before VA/tags
-    info += bodyFont * 1.25 + 4 + 2; // voice actors row (reserved)
-    info += bodyFont * 1.25 + 4 + 2; // tags row (reserved)
-    info += 2;
-    return cellWidth / 1.3 + info;
+    info += 4;
+    info += bodyFont * 1.3 + 4 + 2; // voice actors row (reserved)
+    info += bodyFont * 1.3 + 4 + 2; // tags row (reserved)
+    info += 10; // safety margin so tags/VA rows are not clipped
+    return cellWidth / (4 / 3) + info;
   }
 
   @override
@@ -253,100 +252,14 @@ class _EnhancedWorkCardState extends ConsumerState<EnhancedWorkCard> {
     WorkCardDisplaySettings displaySettings,
     bool hasLocalSubtitle,
   ) {
-    final isLandscape =
-        MediaQuery.orientationOf(context) == Orientation.landscape;
-    final titleFontSize =
-        displaySettings.scaleTitleFontSize(isLandscape ? 13.5 : 11.0);
-
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      margin: const EdgeInsets.all(0),
-      elevation: 8,
-      child: InkWell(
-        onTap: cardOnTap,
-        onLongPress: _onLongPress,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min, // 让 Column 高度自适应
-          children: [
-            // 封面图片区域
-            AspectRatio(
-              aspectRatio: 1.0,
-              child: Stack(
-                children: [
-                  _buildCoverImage(context, host, token),
-                  // 作品编号标签 (左上角)
-                  Positioned(
-                    top: 4,
-                    left: 4,
-                    child: _buildRjTag(),
-                  ),
-                  if (displaySettings.showAgeRating &&
-                      AgeRatingFormatter.hasValue(widget.work.age))
-                    Positioned(
-                      top: 4,
-                      right: 4,
-                      child: AgeRatingChip(age: widget.work.age, compact: true),
-                    ),
-                  // 字幕标签 (左下角)
-                  if (displaySettings.showSubtitleTag &&
-                      (widget.work.hasSubtitle == true || hasLocalSubtitle))
-                    Positioned(
-                      bottom: 4,
-                      left: 4,
-                      child: _buildSubtitleTag(
-                        context,
-                        isLocal: hasLocalSubtitle,
-                      ),
-                    ),
-                  // 日期标签 (右下角)
-                  if (displaySettings.showReleaseDate &&
-                      widget.work.release != null)
-                    Positioned(
-                      bottom: 4,
-                      right: 4,
-                      child: _buildDateTag(),
-                    ),
-                ],
-              ),
-            ),
-            // 信息区域 - 固定网格内裁剪，避免高度变化抖动
-            Expanded(
-              child: ClipRect(
-                child: LayoutBuilder(
-                  builder: (context, constraints) => OverflowBox(
-                    alignment: Alignment.topLeft,
-                    minWidth: constraints.maxWidth,
-                    maxWidth: constraints.maxWidth,
-                    minHeight: 0,
-                    maxHeight: double.infinity,
-                    child: Padding(
-                      padding: const EdgeInsets.all(6.0),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                      // 标题
-                      Text(
-                        widget.work.title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                              fontWeight: FontWeight.bold,
-                              height: 1.1,
-                              fontSize: titleFontSize,
-                            ),
-                      ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
+    return _buildMediumCard(
+      context,
+      host,
+      token,
+      cardOnTap,
+      displaySettings,
+      hasLocalSubtitle,
+      compact: true,
     );
   }
 
@@ -357,18 +270,22 @@ class _EnhancedWorkCardState extends ConsumerState<EnhancedWorkCard> {
     String token,
     VoidCallback cardOnTap,
     WorkCardDisplaySettings displaySettings,
-    bool hasLocalSubtitle,
-  ) {
+    bool hasLocalSubtitle, {
+    bool compact = false,
+  }) {
     final isLandscape =
         MediaQuery.orientationOf(context) == Orientation.landscape;
-    final titleFontSize =
-        displaySettings.scaleTitleFontSize(isLandscape ? 14.5 : 12.0);
+    final titleFontSize = displaySettings.scaleTitleFontSize(
+      compact
+          ? (isLandscape ? 13.5 : 12.0)
+          : (isLandscape ? 14.5 : 13.0),
+    );
     final bodyFontSize =
-        displaySettings.scaleBodyFontSize(isLandscape ? 13.5 : 10.0);
+        displaySettings.scaleBodyFontSize(isLandscape ? 13.0 : 11.0);
     final priceFontSize =
-        displaySettings.scaleBodyFontSize(isLandscape ? 13.5 : 10.0);
+        displaySettings.scaleBodyFontSize(isLandscape ? 13.0 : 11.0);
     final ratingFontSize =
-        displaySettings.scaleBodyFontSize(isLandscape ? 13.0 : 9.0);
+        displaySettings.scaleBodyFontSize(isLandscape ? 12.5 : 10.5);
     final iconSize = isLandscape ? 14.0 : 12.0;
 
     return Card(
@@ -384,7 +301,7 @@ class _EnhancedWorkCardState extends ConsumerState<EnhancedWorkCard> {
           children: [
             // 封面区域
             AspectRatio(
-              aspectRatio: 1.3,
+              aspectRatio: 4 / 3,
               child: Stack(
                 children: [
                   _buildCoverImage(context, host, token),
@@ -432,7 +349,7 @@ class _EnhancedWorkCardState extends ConsumerState<EnhancedWorkCard> {
                     minHeight: 0,
                     maxHeight: double.infinity,
                     child: Padding(
-                      padding: const EdgeInsets.all(8.0),
+                      padding: EdgeInsets.all(compact ? 6.0 : 8.0),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
@@ -803,7 +720,7 @@ class _EnhancedWorkCardState extends ConsumerState<EnhancedWorkCard> {
             width: double.infinity,
             height: double.infinity,
             fit: BoxFit.cover,
-            filterQuality: FilterQuality.low,
+            filterQuality: FilterQuality.medium,
             fadeInDuration: const Duration(milliseconds: 120),
             fadeOutDuration: const Duration(milliseconds: 90),
             placeholderFadeInDuration: const Duration(milliseconds: 80),
